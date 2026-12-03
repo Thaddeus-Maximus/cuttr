@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Print {{ s.id }}{% endblock %}
+{% block main %}
+<div class="titlebar no-print">
+  <h1>{{ s.id }} — print</h1>
+  <div class="actions"><button class="btn primary" onclick="window.print()">Print / Save as PDF</button>
+    <a class="btn" href="/s/{{ s.id|q }}">Back to sheet</a></div>
+</div>
+<h1 class="print-head">{{ s.id }} <small>{{ s.species|capitalize }} cutsheet</small></h1>
+<p class="weights">
+  Live: {{ app.num(s.live_weight) or "?" }} {{ unit }} ·
+  Hanging: {{ app.num(s.hanging_weight) or "?" }} {{ unit }} ·
+  Carcass: {{ app.num(s.carcass_weight) or "?" }} {{ unit }}
+</p>
+<div class="drawing">{{ diagram }}</div>
+<table class="cuts print-table">
+  <thead><tr>
+    <th class="num">#</th><th>Cut</th><th>Sub-cuts / split points</th>
+    <th class="num">Weight ({{ unit }})</th><th class="num">Yield %</th>
+    <th>Treatment / method</th><th>Bone</th><th>Packaging / label</th><th class="num">Packages</th>
+  </tr></thead>
+  <tbody>
+  {% for c in s.cuts %}
+  <tr>
+    <td class="num">{{ c.number }}</td><td>{{ c.name }}</td><td>{{ c.subs }}</td>
+    <td class="num">{{ app.num(c.weight) or "?" }}</td>
+    <td class="num">{{ app.yield_pct(s, c) or "?" }}</td>
+    <td>{{ c.treatment }}</td><td>{{ c.bone }}</td><td>{{ c.packaging }}</td>
+    <td class="num">{{ app.num(c.packages) or "?" }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

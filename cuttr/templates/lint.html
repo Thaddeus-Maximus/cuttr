@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Lint{% endblock %}
+{% block main %}
+<h1>Lint <span class="muted">{{ groups.values()|map("length")|sum }} warnings</span></h1>
+<p class="muted small">A <b>?</b> on a cutsheet means the value isn't known yet. Fill it in on the sheet and the warning goes away.</p>
+{% if groups %}
+{% for path, rows in groups.items() %}
+<section class="lintgroup">
+  <h2>{{ path }}</h2>
+  <ul class="warnings">
+    {% for w in rows %}<li><code>{{ w.code }}</code> {{ w.message }}</li>{% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% else %}<p class="empty">No warnings.</p>{% endif %}
+{% endblock %}

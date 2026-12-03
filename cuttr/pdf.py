@@ -1,0 +1,156 @@
+"""Printable PDF output, generated with ReportLab (no browser needed)."""
+from __future__ import annotations
+
+import io
+import re
+
+from reportlab.graphics.shapes import Circle, Drawing, Ellipse, Rect, SolidShape, String
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_LEFT
+from reportlab.lib.pagesizes import landscape, letter
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import inch
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+from .sheets import fmt_num
+
+_TOK = re.compile(r"[MLCZmlcz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
+_CELL = ParagraphStyle("cell", fontName="Helvetica", fontSize=7.2, leading=8.8, alignment=TA_LEFT)
+_HEAD = ParagraphStyle("head", fontName="Helvetica-Bold", fontSize=7.4, leading=9, textColor=colors.white)
+
+
+def _path(d: str, scale: float, height: float) -> object:
+    """Absolute SVG M/L/C/Z → a ReportLab path, flipped into PDF coordinates."""
+    toks = _TOK.findall(d or "")
+    from reportlab.graphics.shapes import Path as RLPath
+    p = RLPath()
+    i, cmd, cur, start = 0, None, None, None
+
+    def pt(x, y):
+        return x * scale, (height - y) * scale
+
+    while i < len(toks):
+        t = toks[i]
+        if t.upper() in ("M", "L", "C", "Z"):
+            cmd = t.upper()
+            i += 1
+            if cmd == "Z":
+                if start:
+                    p.closePath(); cur = start
+                cmd = None
+            continue
+        if cmd == "M" and i + 1 < len(toks):
+            x, y = float(toks[i]), float(toks[i + 1]); i += 2
+            px, py = pt(x, y)
+            p.moveTo(px, py); cur = start = (px, py)
+        elif cmd == "L" and i + 1 < len(toks):
+            x, y = float(toks[i]), float(toks[i + 1]); i += 2
+            px, py = pt(x, y)
+            p.lineTo(px, py); cur = (px, py)
+        elif cmd == "C" and i + 5 < len(toks):
+            vals = [float(toks[i + k]) for k in range(6)]; i += 6
+            pts = [pt(vals[0], vals[1]), pt(vals[2], vals[3]), pt(vals[4], vals[5])]
+            p.curveTo(*pts[0], *pts[1], *pts[2]); cur = pts[2]
+        else:
+            i += 1
+    return p
+
+
+def drawing(definition: dict, scale: float = 0.48) -> Drawing | None:
+    svg = definition.get("svg") or {}
+    vb = (svg.get("viewBox") or "0 0 1000 540").split()
+    if len(vb) < 4:
+        return None
+    w, h = float(vb[2]), float(vb[3])
+    d = Drawing(w * scale, h * scale)
+    try:
+        for region in (svg.get("zones") or []) + (svg.get("regions") or []):
+            shape = SolidShape(_path(str(region.get("d") or ""), scale, h))
+            shape.strokeColor, shape.fillColor, shape.strokeWidth = colors.black, None, 0.5
+            shape.strokeDashArray = [3, 2]
+            d.add(shape)
+        outline = SolidShape(_path(str(svg.get("outline") or ""), scale, h))
+        outline.strokeColor, outline.fillColor, outline.strokeWidth = colors.black, None, 1.0
+        d.add(outline)
+        for s in svg.get("details") or []:
+            shape = SolidShape(_path(str(s), scale, h))
+            shape.strokeColor, shape.fillColor, shape.strokeWidth = colors.black, None, 0.7
+            d.add(shape)
+        nose = svg.get("nose") or {}
+        if nose:
+            d.add(Ellipse(float(nose["cx"]) * scale, (float(nose["cy"]) - float(nose["ry"])) * scale,
+                          float(nose["rx"]) * 2 * scale, float(nose["ry"]) * 2 * scale,
+                          strokeColor=colors.black, fillColor=None, strokeWidth=0.7))
+        for xy in svg.get("nostrils") or []:
+            d.add(Circle(float(xy[0]) * scale, float(xy[1]) * scale, 1.2,
+                         strokeColor=None, fillColor=colors.black))
+        for region in svg.get("regions") or []:
+            xy = region.get("label") or [0, 0]
+            d.add(String(float(xy[0]) * scale - 12, (h - float(xy[1])) * scale - 2,
+                         str(region.get("name") or "")[:14], fontSize=6))
+        for leader in svg.get("leaders") or []:
+            line = SolidShape(_path(str(leader.get("line") or ""), scale, h))
+            line.strokeColor, line.fillColor, line.strokeWidth = colors.HexColor("#777777"), None, 0.4
+            line.strokeDashArray = [2, 2]
+            d.add(line)
+            d.add(String(float(leader.get("x", 0)) * scale,
+                         (h - float(leader.get("y", 0))) * scale,
+                         str(leader.get("text") or ""), fontSize=5))
+        for box in svg.get("boxes") or []:
+            x, y = float(box.get("x", 0)), float(box.get("y", 0))
+            bw, bh = float(box.get("width", 200)), float(box.get("height", 40))
+            d.add(Rect(x * scale, (h - y - bh) * scale, bw * scale, bh * scale,
+                       strokeColor=colors.black, fillColor=None, strokeWidth=0.6))
+            for i, line in enumerate(box.get("lines") or []):
+                d.add(String((x + 8) * scale, (h - y - 20 - i * 12) * scale,
+                             str(line)[:34], fontSize=5.5))
+    except Exception:
+        return None
+    return d
+
+
+def build(sheet, cfg, definition: dict) -> bytes:
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=landscape(letter),
+                            leftMargin=0.4 * inch, rightMargin=0.4 * inch,
+                            topMargin=0.4 * inch, bottomMargin=0.4 * inch,
+                            title=f"{sheet.id} cutsheet", author="cuttr")
+    u = cfg.unit
+    story = [Paragraph(f"<b>{sheet.id}</b> — {sheet.species.capitalize()} cutsheet",
+                       ParagraphStyle("title", fontName="Helvetica-Bold", fontSize=15, leading=18)),
+             Spacer(1, 6)]
+    weights = [f"Live: {fmt_num(sheet.live_weight) or '?'} {u}",
+               f"Hanging: {fmt_num(sheet.hanging_weight) or '?'} {u}",
+               f"Carcass: {fmt_num(sheet.carcass_weight) or '?'} {u}"]
+    story.append(Paragraph("   ".join(weights), ParagraphStyle("w", fontName="Helvetica", fontSize=9)))
+    story.append(Spacer(1, 6))
+
+    art = drawing(definition)
+    if art is not None:
+        story.append(art)
+        story.append(Spacer(1, 8))
+
+    head = ["#", "Cut", "Sub-cuts / split points", f"Wt ({u})", "Yield %",
+            "Treatment / method", "Bone", "Packaging / label", "Pkgs"]
+    rows = [[Paragraph(h, _HEAD) for h in head]]
+    for c in sheet.cuts:
+        pct = sheet.yield_pct(c, cfg)
+        vals = [str(c.number), c.name, c.subs,
+                fmt_num(c.weight) if c.weight is not None else "?",
+                f"{pct:.1f}" if pct is not None else "?",
+                c.treatment, c.bone, c.packaging,
+                str(c.packages) if c.packages is not None else "?"]
+        rows.append([Paragraph(v.replace("|", "\\|"), _CELL) for v in vals])
+    widths = [22, 76, 132, 44, 42, 132, 92, 132, 42]
+    t = Table(rows, colWidths=widths, repeatRows=1, hAlign="LEFT")
+    t.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#222222")),
+        ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#888888")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f4f4f0")]),
+        ("LEFTPADDING", (0, 0), (-1, -1), 3), ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+        ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+    ]))
+    story.append(t)
+    doc.build(story)
+    return buf.getvalue()

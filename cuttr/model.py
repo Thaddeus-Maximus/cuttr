@@ -1,0 +1,86 @@
+"""Sheets and their cuts (the structural fields of a cutsheet)."""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .parse import Warning
+
+
+def number(v) -> float | None:
+    """A loose number: 250, 250.5, '250 lb', '250lbs' → 250.0; blank → None."""
+    if v is None or v == "":
+        return None
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return float(v)
+    m = re.search(r"[-+]?\d+(?:\.\d+)?", str(v).replace(",", ""))
+    return float(m.group()) if m else None
+
+
+def text(v) -> str:
+    return "" if v is None else str(v)
+
+
+@dataclass
+class Cut:
+    number: int
+    name: str = ""
+    subs: str = ""
+    weight: float | None = None
+    treatment: str = ""
+    bone: str = ""
+    packaging: str = ""
+    packages: int | None = None
+
+
+@dataclass
+class Sheet:
+    id: str
+    species: str
+    path: str
+    fields: dict
+    body: str = ""
+    live_weight: float | None = None
+    hanging_weight: float | None = None
+    carcass_weight: float | None = None
+    cuts: list[Cut] = field(default_factory=list)
+    warnings: list[Warning] = field(default_factory=list)
+
+    def basis(self, cfg) -> float | None:
+        """The weight cut yields are measured against."""
+        if cfg.yield_basis == "carcass":
+            return self.carcass_weight or self.hanging_weight
+        return self.hanging_weight or self.carcass_weight
+
+    def yield_pct(self, cut: Cut, cfg) -> float | None:
+        b = self.basis(cfg)
+        return (cut.weight / b * 100) if (b and cut.weight is not None) else None
+
+
+def build(eid: str, species: str, path: str, fields: dict, body: str) -> Sheet:
+    cuts = []
+    for i, raw in enumerate(fields.get("cuts") or [], 1):
+        raw = raw or {}
+        n = number(raw.get("number"))
+        cuts.append(Cut(
+            number=int(n) if n else i,
+            name=text(raw.get("name")),
+            subs=text(raw.get("subs")),
+            weight=number(raw.get("weight")),
+            treatment=text(raw.get("treatment")),
+            bone=text(raw.get("bone")),
+            packaging=text(raw.get("packaging")),
+            packages=int(p) if (p := number(raw.get("packages"))) is not None else None,
+        ))
+    return Sheet(
+        id=eid,
+        species=species or "hog",
+        path=path,
+        fields=fields,
+        body=body,
+        live_weight=number(fields.get("live_weight")),
+        hanging_weight=number(fields.get("hanging_weight")),
+        carcass_weight=number(fields.get("carcass_weight")),
+        cuts=cuts,
+    )

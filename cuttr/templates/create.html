@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}New cutsheet{% endblock %}
+{% block main %}
+<h1>New cutsheet</h1>
+<p class="muted small">One file per animal. Weights can stay unknown — they show as <b>?</b> and appear on the lint page until you fill them in.</p>
+<form method="post" action="/create" class="panel create-form">
+  <div class="row">
+    <label for="id">Animal ID</label>
+    <input id="id" name="id" value="{{ id }}" placeholder="e.g. hog-001" required autofocus>
+  </div>
+  <div class="row">
+    <label for="species">Species</label>
+    <select id="species" name="species">
+      {% for key, def in species.items() %}<option value="{{ key }}" {% if key == default %}selected{% endif %}>{{ def.label or key|capitalize }}</option>{% endfor %}
+    </select>
+  </div>
+  <fieldset>
+    <legend>Start from a past animal? <span class="muted small">choose what to copy</span></legend>
+    <div class="row">
+      <select id="template" name="template">
+        <option value="">— blank sheet —</option>
+        {% for s in templates %}<option value="{{ s.id }}" {% if s.id == template %}selected{% endif %}>{{ s.id }} ({{ s.species }})</option>{% endfor %}
+      </select>
+    </div>
+    <div class="copies">
+      <label><input type="checkbox" name="copy_carcass" checked> Live / hanging / carcass weights</label>
+      <label><input type="checkbox" name="copy_weights"> Per-cut weights</label>
+      <label><input type="checkbox" name="copy_subs" checked> Sub-cuts / split points</label>
+      <label><input type="checkbox" name="copy_treatment" checked> Treatment / method</label>
+      <label><input type="checkbox" name="copy_bone" checked> Bone-in / boneless</label>
+      <label><input type="checkbox" name="copy_packaging" checked> Packaging / label</label>
+      <label><input type="checkbox" name="copy_packages"> Package counts</label>
+      <label><input type="checkbox" name="copy_notes"> Notes</label>
+    </div>
+  </fieldset>
+  <div class="row actions"><button class="primary">Create cutsheet</button> <a href="/">Cancel</a></div>
+</form>
+{% endblock %}

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ s.id }}{% endblock %}
+{% block main %}
+<div class="titlebar">
+  <h1>{{ s.id }} <small>{{ s.species|capitalize }} cutsheet</small></h1>
+  <div class="actions no-print">
+    <a class="btn" href="/s/{{ s.id|q }}/print">Print</a>
+    <a class="btn" href="/s/{{ s.id|q }}.md">Markdown</a>
+    <a class="btn" href="/s/{{ s.id|q }}.pdf">PDF</a>
+  </div>
+</div>
+
+{% if warnings %}
+<div class="flash no-print">
+  <b>{{ warnings|length }} unknown value{{ '' if warnings|length == 1 else 's' }}</b> —
+  shown as <b>?</b> below. {{ warnings|map(attribute="message")|join(" · ") }}
+  <a href="/lint">Lint page</a>
+</div>
+{% endif %}
+
+<form method="post" action="/s/{{ s.id|q }}" id="sheetform">
+<div class="weights no-print">
+  <label>Live weight ({{ app.unit() }}) <input name="live_weight" value="{{ app.num(s.live_weight) }}" placeholder="?"></label>
+  <label>Hanging weight ({{ app.unit() }}) <input name="hanging_weight" value="{{ app.num(s.hanging_weight) }}" placeholder="?"></label>
+  <label>Carcass weight ({{ app.unit() }}) <input name="carcass_weight" value="{{ app.num(s.carcass_weight) }}" placeholder="?"></label>
+</div>
+
+<section class="graphic">
+  <h2>Cut diagram</h2>
+  <div class="drawing">{{ diagram }}</div>
+  <p class="hint">Click a part name on the drawing to highlight its row in the table — and the other way round.</p>
+</section>
+
+<section class="tablewrap">
+<table class="cuts">
+  <thead><tr>
+    <th class="num">#</th>
+    <th>Cut</th>
+    <th>Sub-cuts / split points</th>
+    <th class="num">Weight ({{ app.unit() }})</th>
+    <th class="num">Yield %</th>
+    <th>Treatment / method</th>
+    <th>Bone</th>
+    <th>Packaging / label</th>
+    <th class="num">Packages</th>
+  </tr></thead>
+  <tbody>
+  {% for c in s.cuts %}
+  <tr data-cut="{{ c.number }}">
+    <td class="num"><span class="cutno">{{ c.number }}</span></td>
+    <td><input aria-label="cut name" name="c_{{ loop.index }}_name" value="{{ c.name }}"></td>
+    <td><textarea aria-label="sub-cuts" rows="2" name="c_{{ loop.index }}_subs">{{ c.subs }}</textarea></td>
+    <td class="num"><input aria-label="weight" inputmode="decimal" name="c_{{ loop.index }}_weight" value="{{ app.num(c.weight) }}" placeholder="?"></td>
+    <td class="num yield" data-yield="{{ app.yield_pct(s, c) }}">{{ app.yield_pct(s, c) or "?" }}</td>
+    <td><textarea aria-label="treatment" rows="2" name="c_{{ loop.index }}_treatment">{{ c.treatment }}</textarea></td>
+    <td><input aria-label="bone" name="c_{{ loop.index }}_bone" value="{{ c.bone }}"></td>
+    <td><textarea aria-label="packaging" rows="2" name="c_{{ loop.index }}_packaging">{{ c.packaging }}</textarea></td>
+    <td class="num"><input aria-label="packages" inputmode="numeric" name="c_{{ loop.index }}_packages" value="{{ app.num(c.packages) }}" placeholder="?"></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</section>
+
+<div class="row actions no-print" style="margin-top:1rem">
+  <button class="primary">Save changes</button>
+  <span class="muted small">Edits write straight back to the cutsheet's Markdown file.</span>
+</div>
+</form>
+{% endblock %}

@@ -1,0 +1,239 @@
+"""`cuttr server`: stdlib HTTP server + Jinja2 templates."""
+from __future__ import annotations
+
+import mimetypes
+import re
+import traceback
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, quote, unquote, urlparse
+
+from jinja2 import Environment, PackageLoader, select_autoescape
+
+from . import render
+from .api import Cuttr
+from .writes import WriteError
+
+STATIC = Path(__file__).parent / "static"
+
+
+class Redirect(Exception):
+    def __init__(self, url: str):
+        self.url = url
+
+
+class NotFound(Exception):
+    pass
+
+
+def sheet_url(eid: str) -> str:
+    return "/s/" + quote(eid)
+
+
+class App:
+    def __init__(self, farm: Cuttr):
+        self.farm = farm
+        self.lock = farm.index.lock
+        self.env = Environment(loader=PackageLoader("cuttr", "templates"),
+                               autoescape=select_autoescape(["html"]), trim_blocks=True,
+                               lstrip_blocks=True, extensions=["jinja2.ext.do"])
+        self.env.globals.update(app=self, now=datetime.now,
+                                inline=render.inline, static=self.static_url)
+        self.env.filters.update(q=lambda s: quote(str(s)))
+
+    @staticmethod
+    def static_url(rel: str) -> str:
+        try:
+            v = int((STATIC / rel).stat().st_mtime)
+        except OSError:
+            v = 0
+        return f"/static/{rel}?v={v}"
+
+    def page(self, name: str, **ctx) -> str:
+        return self.env.get_template(name).render(**ctx)
+
+    def warning_count(self) -> int:
+        return len(self.farm.warnings())
+
+    def unit(self) -> str:
+        return self.farm.config.unit
+
+    def yield_pct(self, sheet, cut) -> str:
+        pct = sheet.yield_pct(cut, self.farm.config)
+        return "" if pct is None else f"{pct:.1f}"
+
+    def num(self, v) -> str:
+        return "" if v is None else f"{v:g}"
+
+    # --- routing -------------------------------------------------------------
+    ROUTES = [
+        ("GET", r"/", "home"),
+        ("GET", r"/create", "create"),
+        ("POST", r"/create", "create_save"),
+        ("GET", r"/lint", "lint"),
+        ("GET", r"/s/(?P<eid>[^/]+)\.(?P<fmt>md|pdf)", "download"),
+        ("GET", r"/s/(?P<eid>[^/]+)/print", "print"),
+        ("GET", r"/s/(?P<eid>[^/]+)", "sheet"),
+        ("POST", r"/s/(?P<eid>[^/]+)", "sheet_save"),
+    ]
+
+    def dispatch(self, method: str, path: str, query: dict, form: dict):
+        for m, pattern, name in self.ROUTES:
+            if m != method:
+                continue
+            mt = re.fullmatch(pattern, path)
+            if mt:
+                kw = {k: unquote(v) for k, v in mt.groupdict().items()}
+                return getattr(self, "r_" + name)(query=query, form=form, **kw)
+        raise NotFound()
+
+    # --- pages ---------------------------------------------------------------
+    def r_home(self, query, **_):
+        return self.page("home.html", sheets=self.farm.sheets(),
+                         warnings=self.farm.warnings())
+
+    def r_create(self, query, **_):
+        return self.page("create.html", species=self.farm.species(),
+                         default=self.farm.config.raw["default_species"],
+                         templates=self.farm.sheets(), template=query.get("template", ""),
+                         id=query.get("id", ""))
+
+    def r_create_save(self, form, **_):
+        eid = self.farm.create(form)
+        raise Redirect(sheet_url(eid))
+
+    def r_sheet(self, eid, **_):
+        s = self.farm.sheet(eid)
+        if s is None:
+            raise NotFound()
+        definition = self.farm.definition(s.species)
+        return self.page("sheet.html", s=s, definition=definition,
+                         diagram=render.diagram(definition),
+                         warnings=[w for w in self.farm.warnings() if w["path"] == s.path],
+                         unit=self.farm.config.unit)
+
+    def r_sheet_save(self, eid, form, **_):
+        self.farm.save(eid, form)
+        raise Redirect(sheet_url(eid))
+
+    def r_print(self, eid, **_):
+        s = self.farm.sheet(eid)
+        if s is None:
+            raise NotFound()
+        definition = self.farm.definition(s.species)
+        return self.page("print.html", s=s, diagram=render.diagram(definition),
+                         unit=self.farm.config.unit)
+
+    def r_download(self, eid, fmt, **_):
+        if fmt == "md":
+            return ("text/markdown; charset=utf-8", self.farm.markdown(eid).encode("utf-8"),
+                    {"Content-Disposition": f'attachment; filename="{eid}.md"'})
+        return ("application/pdf", self.farm.pdf(eid),
+                {"Content-Disposition": f'attachment; filename="{eid}.pdf"'})
+
+    def r_lint(self, query, **_):
+        groups: dict[str, list] = {}
+        for w in self.farm.warnings():
+            groups.setdefault(w["path"], []).append(w)
+        return self.page("lint.html", groups=groups)
+
+
+class Form(dict):
+    """Single values by key; getlist() for completeness, as in grazr."""
+
+    def __init__(self, multi: dict[str, list[str]]):
+        super().__init__({k: v[-1] for k, v in multi.items()})
+        self.multi = multi
+
+    def getlist(self, key):
+        return self.multi.get(key, [])
+
+
+def make_handler(app: App):
+    class Handler(BaseHTTPRequestHandler):
+        server_version = "cuttr"
+
+        def log_message(self, fmt, *args):
+            pass
+
+        def _send(self, status, body: bytes, ctype="text/html; charset=utf-8", headers=None):
+            self.send_response(status)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            for k, v in (headers or {}).items():
+                self.send_header(k, v)
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+
+        def do_GET(self):
+            self._handle("GET")
+
+        def do_POST(self):
+            self._handle("POST")
+
+        def _same_origin(self) -> bool:
+            origin = self.headers.get("Origin") or self.headers.get("Referer")
+            if not origin:
+                return True
+            return urlparse(origin).netloc in (self.headers.get("Host"),
+                                               self.headers.get("X-Forwarded-Host"))
+
+        def _handle(self, method):
+            url = urlparse(self.path)
+            path = url.path
+            query = {k: v[-1] for k, v in parse_qs(url.query, keep_blank_values=True).items()}
+            try:
+                if method == "GET" and path.startswith("/static/"):
+                    p = (STATIC / unquote(path[8:])).resolve()
+                    if STATIC.resolve() not in p.parents or not p.is_file():
+                        raise NotFound()
+                    ctype = mimetypes.guess_type(p.name)[0] or "application/octet-stream"
+                    return self._send(200, p.read_bytes(), ctype,
+                                      {"Cache-Control": "max-age=86400" if "v=" in url.query else "no-cache"})
+                form = Form({})
+                if method == "POST":
+                    if not self._same_origin():
+                        return self._send(403, b"cross-site request refused", "text/plain")
+                    n = int(self.headers.get("Content-Length") or 0)
+                    if n > 8 * 1024 * 1024:
+                        return self._send(413, b"too large", "text/plain")
+                    body = self.rfile.read(n)
+                    form = Form(parse_qs(body.decode("utf-8"), keep_blank_values=True))
+                with app.lock:
+                    out = app.dispatch(method, path, query, form)
+                if isinstance(out, tuple):
+                    return self._send(200, out[1], out[0], out[2] if len(out) > 2 else None)
+                return self._send(200, out.encode("utf-8"))
+            except Redirect as r:
+                self._send(303, b"", headers={"Location": r.url})
+            except NotFound:
+                self._send(404, app.page("error.html", title="Not found",
+                                         message=f"Nothing at {path}").encode("utf-8"))
+            except (WriteError, KeyError, ValueError) as e:
+                msg = str(e) if isinstance(e, WriteError) else f"{type(e).__name__}: {e}"
+                self._send(400, app.page("error.html", title="Couldn't save", message=msg).encode("utf-8"))
+            except Exception:
+                tb = traceback.format_exc()
+                print(tb)
+                self._send(500, app.page("error.html", title="Error", message=tb).encode("utf-8"))
+
+        do_HEAD = do_GET
+
+    return Handler
+
+
+def run(root: Path, host: str = "127.0.0.1", port: int = 8715):
+    print(f"indexing {root} …", flush=True)
+    farm = Cuttr(root)
+    print(farm.summary_text(), flush=True)
+    app = App(farm)
+    httpd = ThreadingHTTPServer((host, port), make_handler(app))
+    print(f"cuttr serving {root} at http://{host}:{port}  (Ctrl+C to stop)", flush=True)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()

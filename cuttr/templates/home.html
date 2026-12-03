@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Cutsheets{% endblock %}
+{% block main %}
+<div class="titlebar">
+  <h1>Cutsheets</h1><span class="muted">{{ sheets|length }} shown</span>
+  <div class="actions"><a class="btn primary" href="/create">New cutsheet</a></div>
+</div>
+{% if sheets %}
+<table data-sortable>
+  <thead><tr><th>ID</th><th>Species</th><th>Live ({{ app.unit() }})</th>
+    <th>Hanging ({{ app.unit() }})</th><th>Carcass ({{ app.unit() }})</th><th>Cuts</th><th>Lint</th></tr></thead>
+  <tbody>
+  {% for s in sheets %}
+    {% set n = warnings|selectattr("path", "equalto", s.path)|list|length %}
+    <tr>
+      <td><a class="idlink" href="/s/{{ s.id|q }}">{{ s.id }}</a></td>
+      <td>{{ s.species|capitalize }}</td>
+      <td>{{ app.num(s.live_weight) or "?" }}</td>
+      <td>{{ app.num(s.hanging_weight) or "?" }}</td>
+      <td>{{ app.num(s.carcass_weight) or "?" }}</td>
+      <td>{{ s.cuts|length }}</td>
+      <td>{% if n %}<span class="badge warn">{{ n }}</span>{% else %}—{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">No cutsheets yet. <a href="/create">Make one</a> — start with a hog.</p>
+{% endif %}
+{% endblock %}
