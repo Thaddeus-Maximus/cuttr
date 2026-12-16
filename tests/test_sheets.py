@@ -10,9 +10,16 @@ def test_create_blank_sheet(farm, root):
     data, body = frontmatter.read(path)
     assert data["id"] == "hog-001"
     assert data["species"] == "hog"
-    assert len(data["cuts"]) == 10
+    assert len(data["cuts"]) == 11
     assert sheets.BEGIN in body and sheets.END in body
-    assert "| Weight (lb) |" in body
+    assert "| Weight (lb) |" not in body   # no weights yet: numeric columns hidden
+
+
+def test_blank_sheet_has_no_prefilled_text(farm, root):
+    farm.create({"id": "hog-blank", "species": "hog"})
+    s = farm.sheet("hog-blank")
+    assert all(c.name and not (c.subs or c.treatment or c.packaging) for c in s.cuts)
+    assert all(c.weight is None and c.packages is None for c in s.cuts)
 
 
 def test_inline_edit_writes_back(farm, root):
@@ -51,9 +58,9 @@ def test_template_copies_selected_fields(farm, root):
     farm.save("source", {"hanging_weight": "180", "c_1_weight": "34",
                           "c_1_treatment": "Cure and smoke", "c_1_subs": "Special split"})
     farm.create({"id": "copy", "species": "hog", "template": "source",
-                 "copy_treatment": "1", "copy_notes": "1"})
+                 "copy_treatment": "1", "copy_subs": "1", "copy_notes": "1"})
     s = farm.sheet("copy")
     assert s.cuts[0].treatment == "Cure and smoke"
+    assert s.cuts[0].subs == "Special split"
     assert s.cuts[0].weight is None          # weights not selected
     assert s.hanging_weight is None          # carcass weights not selected
-    assert s.cuts[0].subs                    # sub-cuts copied by default on the form path

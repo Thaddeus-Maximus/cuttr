@@ -4,7 +4,7 @@
   const nodes = () => Array.from(document.querySelectorAll(
     ".cut[data-cut], .cut-name[data-cut], .leader[data-cut], .leader-text[data-cut], "
     + ".box[data-cut], .box-text[data-cut], .region[data-cut], .band[data-cut], "
-    + ".tagbox[data-cut], tr[data-cut]"));
+    + ".tagbox[data-cut], .part[data-cut], .part-label[data-cut], tr[data-cut]"));
 
   function select(n, on) {
     nodes().forEach((el) => {
@@ -12,9 +12,23 @@
     });
   }
 
+  document.querySelectorAll("form[data-confirm]").forEach((form) => {
+    form.addEventListener("submit", (ev) => {
+      if (!confirm(form.dataset.confirm)) ev.preventDefault();
+    });
+  });
+
+  // Tab into a field (or click it) and the whole value is selected, ready to replace.
+  document.addEventListener("focusin", (ev) => {
+    const el = ev.target;
+    if (el.matches && el.matches("table.cuts input, table.cuts textarea") && el.select) {
+      el.select();
+    }
+  });
+
   document.addEventListener("click", (ev) => {
     const region = ev.target.closest(".cut, .cut-name, .leader, .leader-text, .box, .box-text, "
-      + ".region, .band, .tagbox");
+      + ".region, .band, .tagbox, .part, .part-label");
     if (region) {
       const n = region.dataset.cut;
       select(n, !region.classList.contains("active"));

@@ -67,7 +67,10 @@ Free prose.
 
 The table between the markers is generated from frontmatter on save; notes
 outside it are preserved verbatim. The `number` of a cut ties it to the matching
-part name on the drawing (or to an outside label for fat, trim and hocks).
+part name on the drawing. Blank sheets get only names and numbers: sub-cuts,
+treatment and packaging stay empty unless copied from a template. Cut names are
+read-only in the web table, there is no Bone column, and focusing a field selects
+its whole value.
 
 ## 4. Species definitions
 
@@ -99,6 +102,11 @@ cuts — Ham, Loin, Side (ribs + belly), Boston Butt, Picnic, Neck, Head/Jowl,
 Hocks, Fat/Leaf fat, and Trim/Grind. The hog is drawn with straight edges only;
 fat, trim and hocks get their own labelled boxes outside the animal, since they
 aren't one tidy region.
+
+Lamb ships a second definition traced from `lamb.svg`. The green outline is
+preserved; only the red cut lines are extended to meet it, then the outline is
+split into named part paths (Leg, Loin, Rib, Shoulder, Neck, Head, Shank ×2).
+Fat, Trim/Grind and Other notes are table-only rows with no part in the drawing.
 
 ## 5. Web UI
 

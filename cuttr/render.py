@@ -47,7 +47,11 @@ def diagram(definition: dict) -> Markup:
     if svg.get("file"):
         # A traced/annotated SVG drawn from the supplied artwork. Returned whole
         # so the browser can style and highlight its elements from app.css.
-        return Markup(resources.files("cuttr").joinpath("static", svg["file"]).read_text(encoding="utf-8"))
+        text = resources.files("cuttr").joinpath("static", svg["file"]).read_text(encoding="utf-8")
+        text = re.sub(r"^<\?xml[^>]*\?>\s*", "", text)
+        if 'class="cut-diagram"' not in text[:200]:
+            text = text.replace("<svg", '<svg class="cut-diagram"', 1)
+        return Markup(text)
     view = escape(str(svg.get("viewBox") or "0 0 1000 540"), quote=True)
     parts = [f'<svg class="cut-diagram" viewBox="{view}" role="img" '
              f'aria-label="Cut diagram" xmlns="http://www.w3.org/2000/svg">']

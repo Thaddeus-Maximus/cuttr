@@ -11,18 +11,17 @@ def test_index_and_warnings(farm):
     assert farm.refresh() is False  # create() already refreshed
     s = farm.summary()
     assert s["sheets"] == 1
-    assert s["cuts"] == 10
+    assert s["cuts"] == 11
     codes = [w["code"] for w in farm.warnings()]
-    assert codes.count("missing-cut-weight") == 10
-    assert "missing-carcass-weight" in codes
-    assert "missing-live-weight" in codes
-
-    farm.save("hog-001", {"live_weight": "250", "hanging_weight": "170",
-                           **{f"c_{i}_weight": "20" for i in range(1, 11)}})
-    codes = [w["code"] for w in farm.warnings()]
-    assert "missing-cut-weight" not in codes
+    assert "missing-cut-weight" not in codes   # '?' is a normal draft state
     assert "missing-carcass-weight" not in codes
-    assert "missing-live-weight" not in codes
+
+    farm.set_status("hog-001", "received")
+    info = [w["code"] for w in farm.warnings() if w["severity"] == "info"]
+    assert info.count("missing-cut-weight") == 11
+    assert "missing-carcass-weight" in info
+    assert "missing-live-weight" in info
+    assert not [w for w in farm.warnings() if w["severity"] == "warning"]
 
 
 def test_full_text_search(farm):

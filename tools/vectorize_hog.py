@@ -44,7 +44,7 @@ def art_inner(svg: Path) -> str:
     return re.sub(r'<path d="M0,0C[^"]+" fill="#FEFEFE"/>', "", text, count=1)
 
 
-FONT = "font-family:'Courier New',monospace;font-weight:800;letter-spacing:.04em"
+FONT = "font-family:Arial,sans-serif;font-weight:800;letter-spacing:.04em"
 
 
 def label(n: int, text: str, x: int, y: int, size: int = 46, rotate: str = "") -> str:

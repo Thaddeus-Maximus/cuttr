@@ -1,0 +1,30 @@
+{% macro sheet_print(s, diagram, unit) %}
+<h1 class="print-head">{{ s.id }} <small>{{ s.species|capitalize }} cutsheet · {{ app.farm.status_label(s.status) }}</small></h1>
+<p class="weights">
+  Live: {{ app.num(s.live_weight) or "?" }} {{ unit }} ·
+  Hanging: {{ app.num(s.hanging_weight) or "?" }} {{ unit }} ·
+  Carcass: {{ app.num(s.carcass_weight) or "?" }} {{ unit }}
+</p>
+<div class="drawing">{{ diagram }}</div>
+<table class="cuts print-table">
+  <thead><tr>
+    <th class="num col-id">#</th><th class="col-cut">Cut</th><th class="col-treatment">Treatment / method</th>
+    <th class="col-packaging">Packaging / label</th>
+    {% if app.has_weights(s) %}<th class="num col-packages">Packages</th>
+    <th class="num col-weight">Weight ({{ unit }})</th><th class="num col-yield">Yield %</th>{% endif %}
+  </tr></thead>
+  <tbody>
+  {% for c in s.cuts %}
+  <tr>
+    <td class="num">{{ c.number }}</td><td>{{ c.name }}</td>
+    <td>{{ c.treatment }}</td><td>{{ c.packaging }}</td>
+    {% if app.has_weights(s) %}
+    <td class="num">{{ app.num(c.packages) or "?" }}</td>
+    <td class="num">{{ app.num(c.weight) or "?" }}</td>
+    <td class="num">{{ app.yield_pct(s, c) or "?" }}</td>
+    {% endif %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}

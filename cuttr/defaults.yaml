@@ -7,120 +7,142 @@
 hog:
   label: Hog
   svg:
-    file: hog-diagram.svg
-    viewBox: "0 0 1000 540"
-    outline: "M 170 180 L 286 124 L 620 134 L 704 152 L 766 168 L 806 150 L 900 150 L 915 168 L 915 235 L 900 255 L 832 286 L 766 298 L 752 332 L 748 452 L 706 452 L 701 334 L 620 345 L 286 353 L 270 452 L 226 452 L 224 336 L 154 252 Z"
-    regions:
-      - cut: 1
-        name: Ham
-        d: "M 170 180 L 286 124 L 286 353 L 270 452 L 226 452 L 224 336 L 154 252 Z"
-        label: [222, 250]
-      - cut: 2
-        name: Loin
-        d: "M 286 124 L 620 134 L 620 240 L 286 240 Z"
-        label: [452, 184]
-      - cut: 3
-        name: Side
-        d: "M 286 240 L 620 240 L 620 345 L 286 353 Z"
-        label: [452, 296]
-      - cut: 4
-        name: Butt
-        d: "M 620 134 L 704 152 L 704 240 L 620 240 Z"
-        label: [662, 194]
-      - cut: 5
-        name: Picnic
-        d: "M 620 240 L 766 240 L 766 298 L 752 332 L 748 452 L 706 452 L 701 334 L 620 345 Z"
-        label: [664, 292]
-      - cut: 6
-        name: Neck
-        d: "M 704 152 L 766 168 L 766 240 L 704 240 Z"
-        label: [735, 205]
-      - cut: 7
-        name: Head
-        d: "M 766 168 L 806 150 L 900 150 L 915 168 L 915 235 L 900 255 L 832 286 L 766 298 Z"
-        label: [850, 220]
-    # Fat, trim and hocks aren't places on the body: each gets its own box.
-    boxes:
-      - cut: 9
-        x: 40
-        y: 56
-        width: 270
-        height: 52
-        lines: ["FAT / LEAF FAT", "LARD, SALT PORK, BARDING"]
-      - cut: 10
-        x: 690
-        y: 462
-        width: 270
-        height: 52
-        lines: ["TRIM / GRIND", "SAUSAGE, PATTIES, PATE"]
-      - cut: 8
-        x: 40
-        y: 470
-        width: 130
-        height: 34
-        lines: ["HOCKS"]
-    # Dashed zones on the lower legs for the Hocks box.
-    zones:
-      - cut: 8
-        d: "M 228 410 L 266 410 L 270 452 L 226 452 Z M 706 410 L 746 410 L 748 452 L 706 452 Z"
+    file: hog-parts.svg
+    viewBox: "0 0 26.458333 15.875"
   cuts:
     - number: 1
-      name: Ham
-      subs: "Divide into rump and knuckle/shank; take the hock off below the knee."
-      treatment: "Cure and smoke whole, or bone-in roast. Trim the rind to taste."
+      name: Hams
+      subs: "Divide the ham into rump, knuckle and hock."
+      treatment: "Cure and smoke, or roast bone-in."
       bone: "Bone-in or boneless"
       packaging: "Vacuum seal; label cut and weight."
     - number: 2
       name: Loin
-      subs: "Remove the tenderloin; cut strip loin and sirloin into chops."
-      treatment: "Trim the fat cap to 1/4 in; the eye can be cured for Canadian bacon."
+      subs: "Strip loin, tenderloin and chops."
+      treatment: "Trim the fat cap; roast, grill or fry."
       bone: "Bone-in chops or boneless"
       packaging: "Vacuum seal in meal packs; label."
     - number: 3
-      name: Side
-      subs: "Ribs and belly together. Split along the rib cage: spareribs (trim to St. Louis style) and belly."
-      treatment: "Smoke or braise the ribs; cure and smoke the belly for bacon, or sell fresh."
-      bone: "Ribs bone-in, belly boneless"
-      packaging: "Vacuum seal racks and belly slabs; label with cure date."
+      name: Belly
+      subs: "Square the edges; keep the skin on."
+      treatment: "Cure and smoke for bacon, or sell fresh."
+      bone: "Boneless"
+      packaging: "Vacuum seal slabs; label with cure date."
     - number: 4
-      name: Boston Butt
-      subs: "Separate the blade bone; save the coppa."
+      name: Shoulder
+      subs: "Blade and arm; bone out or cube."
       treatment: "Smoke to pull, or cure for coppa."
       bone: "Bone-in or boneless"
       packaging: "Vacuum seal; label."
     - number: 5
-      name: Picnic
-      subs: "Remove the shoulder bone; cube for stew or grind."
-      treatment: "Grind for sausage, or cure and smoke."
-      bone: "Bone-in or boneless"
-      packaging: "Vacuum seal or grind packs; label."
-    - number: 6
       name: Neck
       subs: "Neck bones and the meat between them."
-      treatment: "Smoke or braise; pull the meat for sausage or stew, simmer the bones for stock."
+      treatment: "Braise or stew the meat; simmer bones for stock."
       bone: "Bone-in"
-      packaging: "Vacuum seal meat; freeze stock in labeled bags."
-    - number: 7
-      name: Head / Jowl
-      subs: "Cheeks (jowl) and the head meat."
-      treatment: "Cure and smoke the jowl; grind the trim for head cheese."
+      packaging: "Vacuum seal meat; freeze stock in labelled bags."
+    - number: 6
+      name: Head
+      subs: "Cheeks (jowl), snout and ears."
+      treatment: "Cure the cheeks; grind trim for head cheese."
       bone: "Bone-in"
       packaging: "Vacuum seal; label."
+    - number: 7
+      name: Jowl
+      subs: "Cheek meat, separated from the head."
+      treatment: "Cure and smoke for jowl bacon."
+      bone: "Boneless"
+      packaging: "Vacuum seal; label with cure date."
     - number: 8
       name: Hocks
       subs: "Lower leg joints, front and rear."
-      treatment: "Cure and smoke, or braise; the collagen makes good stock."
+      treatment: "Cure and smoke, or braise; good for stock."
       bone: "Bone-in"
       packaging: "Vacuum seal; label."
+    # Table-only rows: no part in the illustration.
     - number: 9
       name: Fat / Leaf fat
-      subs: "Leaf fat around the kidneys, fatback along the back, and caul fat."
-      treatment: "Render leaf fat into lard; cure fatback for salt pork and lardons; use caul fat to bard terrines and roasts."
+      subs: "Leaf fat, fatback and caul fat."
+      treatment: "Render into lard; cure fatback for salt pork; bard with caul fat."
       bone: "Boneless"
-      packaging: "Jar the rendered lard; vacuum seal cured fat; label with date."
+      packaging: "Jar the lard; vacuum seal cured fat; label with date."
     - number: 10
       name: Trim / Grind
       subs: "Trimmings from every cut, including fatty scraps."
       treatment: "Grind for sausage, patties or pâté; aim for about 20-30% fat."
       bone: "Boneless"
       packaging: "Vacuum seal grind packs; label species, blend and date."
+    - number: 11
+      name: Other notes
+      subs: ""
+      treatment: ""
+      bone: ""
+      packaging: ""
+
+lamb:
+  label: Lamb
+  svg:
+    file: lamb-parts.svg
+    viewBox: "0 0 26.458334 15.874999"
+  cuts:
+    - number: 1
+      name: Leg
+      subs: "Separate the sirloin, then divide into rump, knuckle and hock."
+      treatment: "Roast bone-in or bone out for rolls; cure and smoke for a ham-style leg."
+      bone: "Bone-in or boneless"
+      packaging: "Vacuum seal; label cut and weight."
+    - number: 2
+      name: Loin
+      subs: "Strip loin, tenderloin and chops."
+      treatment: "Trim the fat cap; roast, grill or pan-fry."
+      bone: "Bone-in chops or boneless"
+      packaging: "Vacuum seal in meal packs; label."
+    - number: 3
+      name: Rib
+      subs: "Rack of ribs; French trim or leave whole."
+      treatment: "Roast or smoke; the trim makes good sausage meat."
+      bone: "Bone-in"
+      packaging: "Vacuum seal racks; label."
+    - number: 4
+      name: Shoulder
+      subs: "Blade and arm; roll, cube or bone out."
+      treatment: "Slow cook, braise or grind; can be cured."
+      bone: "Bone-in or boneless"
+      packaging: "Vacuum seal; label."
+    - number: 5
+      name: Neck
+      subs: "Neck meat and the bones between the muscles."
+      treatment: "Braise or stew the meat; simmer the bones for stock."
+      bone: "Bone-in"
+      packaging: "Vacuum seal meat; freeze stock in labelled bags."
+    - number: 6
+      name: Head
+      subs: "Cheeks, tongue and brain."
+      treatment: "Cure the cheeks; braise the tongue; make head cheese with the trim."
+      bone: "Bone-in"
+      packaging: "Vacuum seal; label."
+    - number: 7
+      name: Shank
+      subs: "Lower legs, front and rear."
+      treatment: "Braise or smoke; the collagen makes good stock."
+      bone: "Bone-in"
+      packaging: "Vacuum seal; label."
+    # Table-only rows: no part in the illustration, so no data-cut on the SVG.
+    - number: 8
+      name: Fat
+      subs: "Fall/winter fat, caul fat and trimmings."
+      treatment: "Render for tallow; cure fatty strips; use caul fat to bard roasts."
+      bone: "Boneless"
+      packaging: "Jar the rendered fat; vacuum seal cured strips; label with date."
+    - number: 9
+      name: Trim / Grind
+      subs: "Trimmings from every cut, including fatty scraps."
+      treatment: "Grind for sausage, patties or pâté; aim for about 20-30% fat."
+      bone: "Boneless"
+      packaging: "Vacuum seal grind packs; label species, blend and date."
+    - number: 10
+      name: Other notes
+      subs: ""
+      treatment: ""
+      bone: ""
+      packaging: ""
+      packages: ""

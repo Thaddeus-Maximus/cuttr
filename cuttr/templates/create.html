@@ -36,3 +36,22 @@
   <div class="row actions"><button class="primary">Create cutsheet</button> <a href="/">Cancel</a></div>
 </form>
 {% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const id = document.getElementById("id");
+  const species = document.getElementById("species");
+  let touched = false;
+  id.addEventListener("input", () => { touched = true; });
+  async function fill() {
+    try {
+      const res = await fetch("/api/next-id?species=" + encodeURIComponent(species.value));
+      const data = await res.json();
+      if (!touched) id.value = data.id;
+    } catch (e) { /* the ID can still be typed by hand */ }
+  }
+  species.addEventListener("change", () => { touched = false; fill(); });
+  fill();
+})();
+</script>
+{% endblock %}

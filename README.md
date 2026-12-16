@@ -16,7 +16,14 @@ cuttr server                   # http://127.0.0.1:8715
 
 | Command | Does |
 |---|---|
-| `cuttr server [--port] [--host] [--root]` | Index, print a summary, run the web UI |
+| `cuttr server [--port] [--host] [--root]` | Index, print a summary, run the web UI
+
+The cutsheet list has checkboxes for bulk Delete (to `.trash/`), Print selected
+(one printable HTML page per sheet), PDF selected (one flowing PDF; cut tables
+are never split across pages) and Edit selected (edit several same-species
+sheets in one form and save them together).
+The New cutsheet page suggests the next species-based ID (`hog-004`) when you
+pick a species; you can still type your own. |
 
 `cuttr` listens on 127.0.0.1 only and needs no login. `--root` overrides the
 data root (the default is the directory you're standing in), as in grazr.
@@ -29,26 +36,51 @@ holds the weights and the cuts; the body holds a generated Markdown table and
 your notes. Frontmatter is the truth — editing the table in Obsidian won't
 change the data, so use the web form or the Properties panel.
 
-New sheets can start blank or copy a chosen set of fields from a past animal
+When a sheet has no weights yet, the Packages, Weight and Yield columns are
+hidden; enter a live/hanging/carcass weight and they reappear on save.
+
+New sheets start with just the cut names — sub-cuts, treatment and packaging are
+empty until you fill them in. Or copy a chosen set of fields from a past animal
 (weights, sub-cuts, treatment, bone, packaging, package counts, notes) — you
-pick which fields each time. Unknown weights stay blank, show as `?`, and are
+pick which fields each time. Cut names are read-only, and there is no Bone
+column; focusing a field selects its whole value. Unknown weights stay blank, show as `?`, and are
 listed on the Lint page.
 
-The hog drawing is traced from `hog-cuts.png` into `cuttr/static/hog-diagram.svg`;
-`python tools/vectorize_hog.py` rebuilds it after wiping the old labels and drawing
-fresh dashed cut lines, part names and boxes. line art, labels and highlight targets
-all sit in that one SVG.
+The hog drawing is split from `pig.svg` into `cuttr/static/hog-parts.svg` with
+`python tools/split_lamb.py pig.svg --species hog --map hog --out hog-parts.svg`.
+As with lamb, the outline is kept, the red cut lines divide it, and the named
+parts are tagged for Inkscape and highlighting.
+
+The shipped definitions cover hog and lamb. Lamb's drawing comes from
+`lamb.svg` via `tools/split_lamb.py`: the green outline is kept untouched, the
+red cut lines are extended to meet it, and the resulting parts are named SVG
+paths with `id` and `inkscape:label` (Inkscape layers: Outline, Parts, Labels;
+the cut-lines layer is hidden and unused). After saving edits in Inkscape, run
+`python tools/split_lamb.py --retag lamb-parts.svg` — Inkscape strips the
+`data-cut`/`class` attributes the web UI needs. Fat and Trim/Grind are table-only
+rows with no part in the drawing.
 
 Cut definitions live in the shipped `cuttr/defaults.yaml`. Put a `cuttr.yaml`
-in the data root to override them (`species: ...`) or set `sheets_dir`,
-`unit`, `yield_basis` and `default_species`. The MVP ships a hog definition;
-lamb and cow can be added through that file.
+in the data root to override them (`species: ...`) or set `sheets_dir`, `unit`,
+`yield_basis`, `default_species`, `statuses` and `received_status`. Statuses are
+a mapping of key → label (e.g. `drafted: Drafted`, `sent: Sent to butcher`,
+`received: Received meat back`); the sheet page has a dropdown and the list
+shows the current stage. Cow can be added through that file.
+
+Unknown weights show as `?` and are **not** lint errors — that's the normal
+state for a draft. Once a sheet reaches `received_status`, missing weights are
+listed on the Lint page as informational notes only, and the lint counter in the
+nav counts only real warnings/errors.
 
 ## Outputs
 
-Each sheet page offers: an inline-editable web view, a printable HTML page
-(`.../print`), the source Markdown (`...md`) and a generated PDF (`...pdf`,
-ReportLab).
+Each sheet page offers: an inline-editable web view, a one-click Print (it prints
+the current page directly), the source Markdown (`...md`), a generated PDF
+(`...pdf`, ReportLab), Rename and Delete. Bulk Print also opens the browser's
+print dialog directly. Printing and the generated PDF use portrait pages with
+0.5″ margins; the diagram and table scale to fit the page width. The Delete button moves the file into `.trash/` so a deletion can be
+undone by hand. The table shows Treatment, Packaging, Packages, Weight and
+Yield % (Cut names are read-only); sub-cut notes stay in the file's frontmatter.
 
 See `docs/SPEC.md` for the rules and `docs/DECISIONS.md` for why.
 

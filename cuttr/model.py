@@ -44,6 +44,7 @@ class Sheet:
     live_weight: float | None = None
     hanging_weight: float | None = None
     carcass_weight: float | None = None
+    status: str = "drafted"
     cuts: list[Cut] = field(default_factory=list)
     warnings: list[Warning] = field(default_factory=list)
 
@@ -58,7 +59,8 @@ class Sheet:
         return (cut.weight / b * 100) if (b and cut.weight is not None) else None
 
 
-def build(eid: str, species: str, path: str, fields: dict, body: str) -> Sheet:
+def build(eid: str, species: str, path: str, fields: dict, body: str,
+          default_status: str = "drafted") -> Sheet:
     cuts = []
     for i, raw in enumerate(fields.get("cuts") or [], 1):
         raw = raw or {}
@@ -82,5 +84,6 @@ def build(eid: str, species: str, path: str, fields: dict, body: str) -> Sheet:
         live_weight=number(fields.get("live_weight")),
         hanging_weight=number(fields.get("hanging_weight")),
         carcass_weight=number(fields.get("carcass_weight")),
+        status=str(fields.get("status") or default_status),
         cuts=cuts,
     )

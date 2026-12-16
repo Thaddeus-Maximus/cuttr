@@ -4,11 +4,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import config, pdf as pdf_mod
+from . import config, frontmatter, pdf as pdf_mod
 from . import sheets as sheets_mod
 from .index import Index
 from .model import build
-from .writes import WriteError, safe_name
+from .writes import WriteError, safe_name, trash
 
 
 class Cuttr:
@@ -48,13 +48,15 @@ class Cuttr:
         if row is None:
             return None
         return build(row["id"], row["species"], row["path"],
-                     json.loads(row["fields"]), row["body"] or "")
+                     json.loads(row["fields"]), row["body"] or "",
+                     self.cfg.statuses[0][0])
 
     def sheets(self):
         out = []
         for row in self.sheet_rows():
             out.append(build(row["id"], row["species"], row["path"],
-                             json.loads(row["fields"]), row["body"] or ""))
+                             json.loads(row["fields"]), row["body"] or "",
+                             self.cfg.statuses[0][0]))
         return out
 
     def create(self, form) -> str:
@@ -78,6 +80,72 @@ class Cuttr:
         sheets_mod.save(self.root, self.cfg, s, form)
         self.index.refresh(force=True)
 
+    @property
+    def statuses(self):
+        return self.cfg.statuses
+
+    def status_label(self, key: str) -> str:
+        return self.cfg.status_label(key)
+
+    def set_status(self, eid: str, status: str) -> None:
+        if status not in dict(self.cfg.statuses):
+            raise WriteError(f"unknown status {status!r}")
+        s = self.sheet(eid)
+        if s is None:
+            raise WriteError(f"no cutsheet for {eid!r}")
+        path = self.root / s.path
+        data, body = frontmatter.read(path)
+        data["status"] = status
+        frontmatter.write(path, data, body)
+        self.index.refresh(force=True)
+
+    def next_id(self, species: str) -> str:
+        """Next unused <species>-<NNN> ID, like grazr's series numbering."""
+        prefix = species.lower() + "-"
+        n = 0
+        for row in self.sheet_rows():
+            i = row["id"].lower()
+            if i.startswith(prefix) and i[len(prefix):].isdigit():
+                n = max(n, int(i[len(prefix):]))
+        return f"{prefix}{n + 1:0{self.cfg.id_digits}d}"
+
+    def bulk_delete(self, eids: list[str]) -> int:
+        done = 0
+        for eid in eids:
+            s = self.sheet(eid)
+            if s is not None:
+                trash(self.root, s.path)
+                done += 1
+        if done:
+            self.index.refresh(force=True)
+        return done
+
+    def rename(self, eid: str, new_id: str) -> str:
+        new_id = safe_name(new_id)
+        s = self.sheet(eid)
+        if s is None:
+            raise WriteError(f"no cutsheet for {eid!r}")
+        if new_id == eid:
+            return eid
+        if self.sheet(new_id) is not None:
+            raise WriteError(f"{new_id!r} is already a cutsheet")
+        src = self.root / s.path
+        dst = self.root / self.cfg.sheets_dir / (new_id + ".md")
+        data, body = frontmatter.read(src)
+        data["id"] = new_id
+        frontmatter.write(dst, data, body)
+        src.unlink()
+        self.index.refresh(force=True)
+        return new_id
+
+    def delete(self, eid: str) -> str:
+        s = self.sheet(eid)
+        if s is None:
+            raise WriteError(f"no cutsheet for {eid!r}")
+        rel = trash(self.root, s.path)
+        self.index.refresh(force=True)
+        return rel
+
     def markdown(self, eid: str) -> str:
         s = self.sheet(eid)
         if s is None:
@@ -89,6 +157,24 @@ class Cuttr:
         if s is None:
             raise WriteError(f"no cutsheet for {eid!r}")
         return pdf_mod.build(s, self.cfg, self.definition(s.species))
+
+    def bulk_pdf(self, eids: list[str]) -> bytes:
+        pairs = []
+        for eid in eids:
+            s = self.sheet(eid)
+            if s is not None:
+                pairs.append((s, self.definition(s.species)))
+        if not pairs:
+            raise WriteError("no cutsheets selected")
+        return pdf_mod.build_many(pairs, self.cfg)
+
+    def selected(self, eids: list[str]):
+        out = []
+        for eid in eids:
+            s = self.sheet(eid)
+            if s is not None:
+                out.append(s)
+        return out
 
     def summary(self) -> dict:
         q = lambda sql: self.db.execute(sql).fetchone()[0]  # noqa: E731

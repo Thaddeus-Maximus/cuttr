@@ -15,6 +15,10 @@ DEFAULTS = {
     "unit": "lb",
     "yield_basis": "hanging",      # hanging or carcass weight
     "default_species": "hog",
+    "id_digits": 3,
+    "statuses": {"drafted": "Drafted", "sent": "Sent to butcher",
+                 "received": "Received meat back"},
+    "received_status": "received",
 }
 
 
@@ -53,6 +57,24 @@ class Config:
     @property
     def unit(self) -> str:
         return str(self.raw["unit"])
+
+    @property
+    def id_digits(self) -> int:
+        return int(self.raw["id_digits"])
+
+    @property
+    def statuses(self) -> list[tuple[str, str]]:
+        raw = self.raw["statuses"]
+        if isinstance(raw, dict):
+            return [(str(k), str(v)) for k, v in raw.items()]
+        return [(str(x), str(x).replace("-", " ").capitalize()) for x in raw]
+
+    def status_label(self, key: str) -> str:
+        return dict(self.statuses).get(key, key)
+
+    @property
+    def received_status(self) -> str:
+        return str(self.raw["received_status"])
 
     @property
     def yield_basis(self) -> str:

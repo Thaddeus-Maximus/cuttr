@@ -1,3 +1,4 @@
+import json
 import threading
 import urllib.parse
 import urllib.request
@@ -5,6 +6,7 @@ import urllib.request
 import pytest
 
 from cuttr.server import App, Form, Redirect, make_handler
+from cuttr.writes import WriteError
 from http.server import ThreadingHTTPServer
 
 
@@ -26,7 +28,10 @@ def test_create_and_sheet_page(app):
     page = app.dispatch("GET", "/s/hog-001", {}, Form({}))
     assert 'class="cut-diagram"' in page
     assert 'data-cut="1"' in page
-    assert 'name="c_1_weight"' in page
+    assert 'name="c_1_treatment"' in page
+    assert 'name="c_1_weight"' not in page        # no weights yet: numeric columns hidden
+    assert 'name="c_1_name"' not in page          # cut names are read-only
+    assert 'aria-label="bone"' not in page        # no Bone column
 
 
 def test_inline_save_and_outputs(app):
@@ -43,10 +48,101 @@ def test_inline_save_and_outputs(app):
 
     pdf_ctype, data, headers = app.dispatch("GET", "/s/hog-002.pdf", {}, Form({}))
     assert pdf_ctype == "application/pdf" and data.startswith(b"%PDF")
+    assert b"/MediaBox [ 0 0 612 792 ]" in data   # portrait letter
     assert "hog-002.pdf" in headers["Content-Disposition"]
 
     assert "cut-diagram" in app.dispatch("GET", "/s/hog-002/print", {}, Form({}))
-    assert "missing-cut-weight" in app.dispatch("GET", "/lint", {}, Form({}))
+    assert "No warnings" in app.dispatch("GET", "/lint", {}, Form({}))
+
+
+def test_bulk_actions_and_next_id(app, root):
+    for eid in ("hog-001", "hog-003", "lamb-001"):
+        with pytest.raises(Redirect):
+            app.dispatch("POST", "/create", {}, Form({"id": [eid], "species": [
+                "hog" if eid.startswith("hog") else "lamb"]}))
+    assert json.loads(app.dispatch("GET", "/api/next-id", {"species": "hog"}, Form({}))[1])["id"] == "hog-004"
+    assert json.loads(app.dispatch("GET", "/api/next-id", {"species": "lamb"}, Form({}))[1])["id"] == "lamb-002"
+
+    page = app.dispatch("GET", "/", {}, Form({}))
+    assert 'name="sheet"' in page and "Delete selected" in page
+
+    selection = Form({"sheet": ["hog-001", "hog-003"]})
+    printed = app.dispatch("POST", "/bulk/print", {}, selection)
+    assert "hog-001" in printed and "hog-003" in printed
+    ctype, data, headers = app.dispatch("POST", "/bulk/pdf", {}, selection)
+    assert ctype == "application/pdf" and data.startswith(b"%PDF")
+
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/bulk/delete", {}, selection)
+    assert app.farm.sheet("hog-001") is None and app.farm.sheet("hog-003") is None
+    assert app.farm.sheet("lamb-001") is not None
+
+
+def test_hidden_number_columns_and_bulk_edit(app, root):
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/create", {}, Form({"id": ["hog-a"], "species": ["hog"]}))
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/create", {}, Form({"id": ["hog-b"], "species": ["hog"]}))
+    page = app.dispatch("GET", "/s/hog-a", {}, Form({}))
+    assert 'name="c_1_weight"' not in page and 'name="c_1_packages"' not in page
+
+    selection = Form({"sheet": ["hog-a", "hog-b"]})
+    editor = app.dispatch("POST", "/bulk/edit", {}, selection)
+    assert "hog-a" in editor and "hog-b" in editor
+    assert 'name="e0_c_1_treatment"' in editor and 'name="e1_c_1_treatment"' in editor
+
+    save = Form({
+        "sheet": ["hog-a", "hog-b"],
+        "e0_live_weight": ["200"], "e0_c_1_treatment": ["Roast slowly"],
+        "e1_live_weight": ["210"], "e1_c_1_treatment": ["Grind"],
+    })
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/bulk/edit/save", {}, save)
+    assert app.farm.sheet("hog-a").cuts[0].treatment == "Roast slowly"
+    assert app.farm.sheet("hog-b").cuts[0].treatment == "Grind"
+    assert app.farm.sheet("hog-a").live_weight == 200
+
+
+def test_status_stages(app, root):
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/create", {}, Form({"id": ["hog-status"], "species": ["hog"]}))
+    assert app.farm.sheet("hog-status").status == "drafted"
+    with pytest.raises(Redirect) as r:
+        app.dispatch("POST", "/status/hog-status", {}, Form({"status": ["received"]}))
+    assert r.value.url == "/s/hog-status"
+    assert app.farm.sheet("hog-status").status == "received"
+    assert app.warning_count() == 0      # missing weights are info-only
+    with pytest.raises(WriteError):
+        app.dispatch("POST", "/status/hog-status", {}, Form({"status": ["nope"]}))
+
+
+def test_rename_sheet(app, root):
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/create", {}, Form({"id": ["hog-old"], "species": ["hog"]}))
+    with pytest.raises(Redirect) as r:
+        app.dispatch("POST", "/rename/hog-old", {}, Form({"new": ["hog-new"]}))
+    assert r.value.url == "/s/hog-new"
+    assert app.farm.sheet("hog-old") is None
+    assert app.farm.sheet("hog-new") is not None
+    assert (root / "sheets" / "hog-new.md").is_file()
+    assert not (root / "sheets" / "hog-old.md").exists()
+
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/create", {}, Form({"id": ["hog-other"], "species": ["hog"]}))
+    with pytest.raises(WriteError):
+        app.dispatch("POST", "/rename/hog-new", {}, Form({"new": ["hog-other"]}))
+
+
+def test_delete_moves_sheet_to_trash(app, root):
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/create", {}, Form({"id": ["hog-del"], "species": ["hog"]}))
+    assert (root / "sheets" / "hog-del.md").is_file()
+    with pytest.raises(Redirect) as r:
+        app.dispatch("POST", "/delete/hog-del", {}, Form({}))
+    assert r.value.url == "/"
+    assert app.farm.sheet("hog-del") is None
+    assert not (root / "sheets" / "hog-del.md").exists()
+    assert list((root / ".trash").glob("*hog-del.md"))
 
 
 def test_not_found(app):

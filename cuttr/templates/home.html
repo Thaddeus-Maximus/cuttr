@@ -6,15 +6,28 @@
   <div class="actions"><a class="btn primary" href="/create">New cutsheet</a></div>
 </div>
 {% if sheets %}
+<form id="bulk" method="post" data-bulk>
+<div class="row bulkbar no-print">
+  <label class="row" style="margin:0;font-weight:normal"><input type="checkbox" data-check-all="input[name=sheet]"> all</label>
+  <button type="submit" formaction="/bulk/edit">Edit selected</button>
+  <button type="submit" formaction="/bulk/print">Print selected</button>
+  <button type="submit" formaction="/bulk/pdf">PDF selected</button>
+  <button type="submit" class="danger" formaction="/bulk/delete"
+    onclick="return confirm('Delete selected cutsheets? They move to .trash so they can be recovered.')">Delete selected</button>
+  <span class="muted small">Select rows to print, export or delete in bulk.</span>
+</div>
 <table data-sortable>
-  <thead><tr><th>ID</th><th>Species</th><th>Live ({{ app.unit() }})</th>
+  <thead><tr><th class="pick"><input type="checkbox" data-check-all="input[name=sheet]"></th>
+    <th>ID</th><th>Species</th><th>Status</th><th>Live ({{ app.unit() }})</th>
     <th>Hanging ({{ app.unit() }})</th><th>Carcass ({{ app.unit() }})</th><th>Cuts</th><th>Lint</th></tr></thead>
   <tbody>
   {% for s in sheets %}
-    {% set n = warnings|selectattr("path", "equalto", s.path)|list|length %}
+    {% set n = warnings|selectattr("path", "equalto", s.path)|rejectattr("severity", "equalto", "info")|list|length %}
     <tr>
+      <td class="pick"><input type="checkbox" name="sheet" value="{{ s.id }}"></td>
       <td><a class="idlink" href="/s/{{ s.id|q }}">{{ s.id }}</a></td>
       <td>{{ s.species|capitalize }}</td>
+      <td><span class="badge status">{{ app.farm.status_label(s.status) }}</span></td>
       <td>{{ app.num(s.live_weight) or "?" }}</td>
       <td>{{ app.num(s.hanging_weight) or "?" }}</td>
       <td>{{ app.num(s.carcass_weight) or "?" }}</td>
@@ -24,7 +37,17 @@
   {% endfor %}
   </tbody>
 </table>
+</form>
 {% else %}
 <p class="empty">No cutsheets yet. <a href="/create">Make one</a> — start with a hog.</p>
 {% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll("[data-check-all]").forEach((all) => {
+  all.addEventListener("change", () => {
+    document.querySelectorAll(all.dataset.checkAll).forEach((box) => { box.checked = all.checked; });
+  });
+});
+</script>
 {% endblock %}

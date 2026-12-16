@@ -111,14 +111,14 @@
 <polygon class="region" data-cut="5" points="390,420 600,420 600,600 400,610"/>
 <polygon class="region" data-cut="8" points="450,650 550,650 550,860 440,860"/>
 <polygon class="region" data-cut="8" points="1160,620 1400,620 1400,870 1310,870"/>
-<text class="cut-name" data-cut="1" x="1310" y="420" text-anchor="middle" style="font-size:46px;font-family:'Courier New',monospace;font-weight:800;letter-spacing:.04em">HAM</text>
-<text class="cut-name" data-cut="2" x="850" y="260" text-anchor="middle" style="font-size:46px;font-family:'Courier New',monospace;font-weight:800;letter-spacing:.04em">LOIN</text>
-<text class="cut-name" data-cut="3" x="880" y="480" text-anchor="middle" style="font-size:46px;font-family:'Courier New',monospace;font-weight:800;letter-spacing:.04em">SIDE</text>
-<text class="cut-name" data-cut="4" x="490" y="300" transform="rotate(-90 490 300)" text-anchor="middle" style="font-size:42px;font-family:'Courier New',monospace;font-weight:800;letter-spacing:.04em">BUTT</text>
-<text class="cut-name" data-cut="5" x="490" y="520" transform="rotate(-90 490 520)" text-anchor="middle" style="font-size:40px;font-family:'Courier New',monospace;font-weight:800;letter-spacing:.04em">PICNIC</text>
-<text class="cut-name" data-cut="9" x="900" y="130" text-anchor="middle" style="font-size:42px;font-family:'Courier New',monospace;font-weight:800;letter-spacing:.04em">FAT</text>
-<g data-cut="7"><rect class="tagbox" data-cut="7" x="110" y="400" width="170" height="66" rx="4"/><text class="box-text" data-cut="7" x="195" y="442.333" text-anchor="middle" style="font-size:28px;font-family:'Courier New',monospace;font-weight:800;letter-spacing:.04em">HEAD</text></g>
-<g data-cut="6"><rect class="tagbox" data-cut="6" x="275" y="225" width="140" height="62" rx="4"/><text class="box-text" data-cut="6" x="345" y="264.667" text-anchor="middle" style="font-size:26px;font-family:'Courier New',monospace;font-weight:800;letter-spacing:.04em">NECK</text></g>
-<g data-cut="8"><rect class="tagbox" data-cut="8" x="40" y="735" width="180" height="60" rx="4"/><text class="box-text" data-cut="8" x="130" y="774.333" text-anchor="middle" style="font-size:28px;font-family:'Courier New',monospace;font-weight:800;letter-spacing:.04em">HOCKS</text></g>
-<g data-cut="10"><rect class="tagbox" data-cut="10" x="1230" y="735" width="340" height="60" rx="4"/><text class="box-text" data-cut="10" x="1400" y="774.333" text-anchor="middle" style="font-size:28px;font-family:'Courier New',monospace;font-weight:800;letter-spacing:.04em">TRIM / GRIND</text></g>
+<text class="cut-name" data-cut="1" x="1310" y="420" text-anchor="middle" style="font-size:46px;font-family:Arial,sans-serif;font-weight:800;letter-spacing:.04em">HAM</text>
+<text class="cut-name" data-cut="2" x="850" y="260" text-anchor="middle" style="font-size:46px;font-family:Arial,sans-serif;font-weight:800;letter-spacing:.04em">LOIN</text>
+<text class="cut-name" data-cut="3" x="880" y="480" text-anchor="middle" style="font-size:46px;font-family:Arial,sans-serif;font-weight:800;letter-spacing:.04em">SIDE</text>
+<text class="cut-name" data-cut="4" x="490" y="300" transform="rotate(-90 490 300)" text-anchor="middle" style="font-size:42px;font-family:Arial,sans-serif;font-weight:800;letter-spacing:.04em">BUTT</text>
+<text class="cut-name" data-cut="5" x="490" y="520" transform="rotate(-90 490 520)" text-anchor="middle" style="font-size:40px;font-family:Arial,sans-serif;font-weight:800;letter-spacing:.04em">PICNIC</text>
+<text class="cut-name" data-cut="9" x="900" y="130" text-anchor="middle" style="font-size:42px;font-family:Arial,sans-serif;font-weight:800;letter-spacing:.04em">FAT</text>
+<g data-cut="7"><rect class="tagbox" data-cut="7" x="110" y="400" width="170" height="66" rx="4"/><text class="box-text" data-cut="7" x="195" y="442.333" text-anchor="middle" style="font-size:28px;font-family:Arial,sans-serif;font-weight:800;letter-spacing:.04em">HEAD</text></g>
+<g data-cut="6"><rect class="tagbox" data-cut="6" x="275" y="225" width="140" height="62" rx="4"/><text class="box-text" data-cut="6" x="345" y="264.667" text-anchor="middle" style="font-size:26px;font-family:Arial,sans-serif;font-weight:800;letter-spacing:.04em">NECK</text></g>
+<g data-cut="8"><rect class="tagbox" data-cut="8" x="40" y="735" width="180" height="60" rx="4"/><text class="box-text" data-cut="8" x="130" y="774.333" text-anchor="middle" style="font-size:28px;font-family:Arial,sans-serif;font-weight:800;letter-spacing:.04em">HOCKS</text></g>
+<g data-cut="10"><rect class="tagbox" data-cut="10" x="1230" y="735" width="340" height="60" rx="4"/><text class="box-text" data-cut="10" x="1400" y="774.333" text-anchor="middle" style="font-size:28px;font-family:Arial,sans-serif;font-weight:800;letter-spacing:.04em">TRIM / GRIND</text></g>
 </svg>

@@ -1,6 +1,7 @@
 """`cuttr server`: stdlib HTTP server + Jinja2 templates."""
 from __future__ import annotations
 
+import json
 import mimetypes
 import re
 import traceback
@@ -54,7 +55,7 @@ class App:
         return self.env.get_template(name).render(**ctx)
 
     def warning_count(self) -> int:
-        return len(self.farm.warnings())
+        return sum(1 for w in self.farm.warnings() if w["severity"] != "info")
 
     def unit(self) -> str:
         return self.farm.config.unit
@@ -66,16 +67,28 @@ class App:
     def num(self, v) -> str:
         return "" if v is None else f"{v:g}"
 
+    def has_weights(self, s) -> bool:
+        return any(v is not None for v in (s.live_weight, s.hanging_weight, s.carcass_weight))
+
     # --- routing -------------------------------------------------------------
     ROUTES = [
         ("GET", r"/", "home"),
         ("GET", r"/create", "create"),
         ("POST", r"/create", "create_save"),
         ("GET", r"/lint", "lint"),
+        ("GET", r"/api/next-id", "api_next_id"),
+        ("POST", r"/bulk/delete", "bulk_delete"),
+        ("POST", r"/bulk/edit", "bulk_edit"),
+        ("POST", r"/bulk/edit/save", "bulk_edit_save"),
+        ("POST", r"/bulk/print", "bulk_print"),
+        ("POST", r"/bulk/pdf", "bulk_pdf"),
         ("GET", r"/s/(?P<eid>[^/]+)\.(?P<fmt>md|pdf)", "download"),
         ("GET", r"/s/(?P<eid>[^/]+)/print", "print"),
         ("GET", r"/s/(?P<eid>[^/]+)", "sheet"),
         ("POST", r"/s/(?P<eid>[^/]+)", "sheet_save"),
+        ("POST", r"/delete/(?P<eid>[^/]+)", "delete"),
+        ("POST", r"/rename/(?P<eid>[^/]+)", "rename"),
+        ("POST", r"/status/(?P<eid>[^/]+)", "status"),
     ]
 
     def dispatch(self, method: str, path: str, query: dict, form: dict):
@@ -110,12 +123,25 @@ class App:
         definition = self.farm.definition(s.species)
         return self.page("sheet.html", s=s, definition=definition,
                          diagram=render.diagram(definition),
-                         warnings=[w for w in self.farm.warnings() if w["path"] == s.path],
+                         warnings=[w for w in self.farm.warnings()
+                                   if w["path"] == s.path and w["severity"] != "info"],
                          unit=self.farm.config.unit)
 
     def r_sheet_save(self, eid, form, **_):
         self.farm.save(eid, form)
         raise Redirect(sheet_url(eid))
+
+    def r_status(self, eid, form, **_):
+        self.farm.set_status(eid, form.get("status", ""))
+        raise Redirect(sheet_url(eid))
+
+    def r_rename(self, eid, form, **_):
+        new_id = self.farm.rename(eid, form.get("new", ""))
+        raise Redirect(sheet_url(new_id))
+
+    def r_delete(self, eid, **_):
+        self.farm.delete(eid)
+        raise Redirect("/")
 
     def r_print(self, eid, **_):
         s = self.farm.sheet(eid)
@@ -131,6 +157,45 @@ class App:
                     {"Content-Disposition": f'attachment; filename="{eid}.md"'})
         return ("application/pdf", self.farm.pdf(eid),
                 {"Content-Disposition": f'attachment; filename="{eid}.pdf"'})
+
+    def r_api_next_id(self, query, **_):
+        species = query.get("species") or self.farm.config.raw["default_species"]
+        return ("application/json", json.dumps({"id": self.farm.next_id(species)}).encode())
+
+    def r_bulk_delete(self, form, **_):
+        ids = form.getlist("sheet")
+        if not ids:
+            raise WriteError("no cutsheets selected")
+        n = self.farm.bulk_delete(ids)
+        raise Redirect("/")
+
+    def r_bulk_edit(self, form, **_):
+        sheets = self.farm.selected(form.getlist("sheet"))
+        if not sheets:
+            raise WriteError("no cutsheets selected")
+        return self.page("bulk_edit.html", sheets=sheets, unit=self.farm.config.unit)
+
+    def r_bulk_edit_save(self, form, **_):
+        ids = form.getlist("sheet")
+        for i, eid in enumerate(ids):
+            prefix = f"e{i}_"
+            sub = {k[len(prefix):]: v for k, v in form.items() if k.startswith(prefix)}
+            self.farm.save(eid, sub)
+        raise Redirect("/")
+
+    def r_bulk_print(self, form, **_):
+        ids = form.getlist("sheet")
+        sheets = self.farm.selected(ids)
+        if not sheets:
+            raise WriteError("no cutsheets selected")
+        diagrams = {s.id: render.diagram(self.farm.definition(s.species)) for s in sheets}
+        return self.page("bulk_print.html", sheets=sheets, diagrams=diagrams,
+                         unit=self.farm.config.unit)
+
+    def r_bulk_pdf(self, form, **_):
+        data = self.farm.bulk_pdf(form.getlist("sheet"))
+        return ("application/pdf", data,
+                {"Content-Disposition": 'attachment; filename="cutsheets.pdf"'})
 
     def r_lint(self, query, **_):
         groups: dict[str, list] = {}

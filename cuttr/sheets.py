@@ -58,19 +58,20 @@ def notes_of(body: str) -> str:
 
 def table_markdown(s: Sheet, cfg) -> str:
     u = cfg.unit
-    head = (f"| # | Cut | Sub-cuts / split points | Weight ({u}) | Yield % | "
-            f"Treatment / method | Bone | Packaging / label | Packages |")
-    rule = "|---:|---|---|---:|---:|---|---|---|---:|"
+    has = any(v is not None for v in (s.live_weight, s.hanging_weight, s.carcass_weight))
+    head = "| # | Cut | Treatment / method | Packaging / label |"
+    rule = "|---:|---|---|---|"
+    if has:
+        head += f" Packages | Weight ({u}) | Yield % |"
+        rule += "---:|---:|---:|"
     rows = [head, rule]
     for c in s.cuts:
         pct = s.yield_pct(c, cfg)
         rows.append("| " + " | ".join([
-            str(c.number), _cell(c.name), _cell(c.subs),
-            fmt_num(c.weight) if c.weight is not None else "?",
-            f"{pct:.1f}" if pct is not None else "?",
-            _cell(c.treatment), _cell(c.bone), _cell(c.packaging),
-            str(c.packages) if c.packages is not None else "?",
-        ]) + " |")
+            str(c.number), _cell(c.name), _cell(c.treatment), _cell(c.packaging),
+        ] + ([str(c.packages) if c.packages is not None else "?",
+              fmt_num(c.weight) if c.weight is not None else "?",
+              f"{pct:.1f}" if pct is not None else "?"] if has else []) ) + " |")
     return "\n".join(rows)
 
 
@@ -87,6 +88,7 @@ def blank_fields(eid: str, species: str, definition: dict) -> CommentedMap:
     data = CommentedMap()
     data["id"] = eid
     data["species"] = species
+    data["status"] = ""   # filled by create() with the first configured stage
     data["live_weight"] = ""
     data["hanging_weight"] = ""
     data["carcass_weight"] = ""
@@ -95,11 +97,11 @@ def blank_fields(eid: str, species: str, definition: dict) -> CommentedMap:
         data["cuts"].append(CommentedMap([
             ("number", c.get("number")),
             ("name", c.get("name", "")),
-            ("subs", c.get("subs", "")),
+            ("subs", ""),
             ("weight", ""),
-            ("treatment", c.get("treatment", "")),
-            ("bone", c.get("bone", "")),
-            ("packaging", c.get("packaging", "")),
+            ("treatment", ""),
+            ("bone", ""),
+            ("packaging", ""),
             ("packages", ""),
         ]))
     return data
@@ -109,6 +111,7 @@ def create(root: Path, cfg, eid: str, species: str, flags: dict,
            template: Sheet | None = None) -> Path:
     definition = cfg.species.get(species) or {}
     data = blank_fields(eid, species, definition)
+    data["status"] = cfg.statuses[0][0]
     notes = ""
     if template is not None:
         tdata = template.fields
@@ -139,7 +142,8 @@ def create(root: Path, cfg, eid: str, species: str, flags: dict,
         raise WriteError(f"a cutsheet for {eid!r} already exists")
     # Build a temporary Sheet just to render the initial table.
     from .model import build
-    preview = build(eid, species, str(path.relative_to(root)), data, notes)
+    preview = build(eid, species, str(path.relative_to(root)), data, notes,
+                    cfg.statuses[0][0])
     frontmatter.write(path, data, body_with_table(notes, preview, cfg))
     return path
 
@@ -159,5 +163,6 @@ def save(root: Path, cfg, sheet: Sheet, form) -> None:
                 cut[key] = num_or_text(raw) if key in ("weight", "packages") else raw
 
     from .model import build
-    updated = build(sheet.id, sheet.species, sheet.path, data, body)
+    updated = build(sheet.id, sheet.species, sheet.path, data, body,
+                    cfg.statuses[0][0])
     frontmatter.write(path, data, body_with_table(body, updated, cfg))

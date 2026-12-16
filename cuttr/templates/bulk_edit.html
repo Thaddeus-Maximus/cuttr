@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Edit cutsheets{% endblock %}
+{% block main %}
+<div class="titlebar">
+  <h1>Edit {{ sheets|length }} cutsheets</h1>
+  <div class="actions"><button class="primary" form="bulkedit">Save all</button>
+    <a class="btn" href="/">Cancel</a></div>
+</div>
+<p class="muted small">Editing sheets of one species together. Empty fields stay empty; <b>?</b> means not known yet.</p>
+<form id="bulkedit" method="post" action="/bulk/edit/save">
+{% for s in sheets %}
+{% set e = loop.index0 %}
+<input type="hidden" name="sheet" value="{{ s.id }}">
+<section class="edit-card">
+  <h2>{{ s.id }} <small>{{ s.species|capitalize }} · {{ app.farm.status_label(s.status) }}</small></h2>
+  <div class="weights">
+    <label>Live ({{ unit }}) <input name="e{{ e }}_live_weight" value="{{ app.num(s.live_weight) }}" placeholder="?"></label>
+    <label>Hanging ({{ unit }}) <input name="e{{ e }}_hanging_weight" value="{{ app.num(s.hanging_weight) }}" placeholder="?"></label>
+    <label>Carcass ({{ unit }}) <input name="e{{ e }}_carcass_weight" value="{{ app.num(s.carcass_weight) }}" placeholder="?"></label>
+  </div>
+  <table class="cuts">
+    <thead><tr>
+      <th class="num col-id">#</th><th class="col-cut">Cut</th>
+      <th class="col-treatment">Treatment / method</th><th class="col-packaging">Packaging / label</th>
+      {% if app.has_weights(s) %}<th class="num col-packages">Packages</th>
+      <th class="num col-weight">Weight ({{ unit }})</th><th class="num col-yield">Yield %</th>{% endif %}
+    </tr></thead>
+    <tbody>
+    {% for c in s.cuts %}
+    <tr data-cut="{{ c.number }}">
+      <td class="num">{{ c.number }}</td><td class="cut-name-cell">{{ c.name }}</td>
+      <td><textarea rows="2" name="e{{ e }}_c_{{ loop.index }}_treatment">{{ c.treatment }}</textarea></td>
+      <td><textarea rows="2" name="e{{ e }}_c_{{ loop.index }}_packaging">{{ c.packaging }}</textarea></td>
+      {% if app.has_weights(s) %}
+      <td class="num"><input inputmode="numeric" name="e{{ e }}_c_{{ loop.index }}_packages" value="{{ app.num(c.packages) }}" placeholder="?"></td>
+      <td class="num"><input inputmode="decimal" name="e{{ e }}_c_{{ loop.index }}_weight" value="{{ app.num(c.weight) }}" placeholder="?"></td>
+      <td class="num">{{ app.yield_pct(s, c) or "?" }}</td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endfor %}
+</form>
+{% endblock %}

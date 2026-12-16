@@ -45,3 +45,18 @@ Recorded from the design Q&A, 2026-12-02.
 - **D-26** (2026-12-02) Replace the hand-authored hog geometry with a vector trace
   of the supplied cut chart: keep the silhouette and hatching, wipe the old
   labels/cut lines, and redraw dashed segmentation with our own cut names.
+- **D-27** (2026-12-16) Add lamb from `lamb.svg`: keep the green outline exactly,
+  adjust only the red cut lines so they divide it, and name the resulting part
+  paths with `id` and `inkscape:label` in Inkscape layers. Fat and Trim/Grind are
+  table-only entries, not shown on the illustration.
+- **D-28** (2026-12-16) The refined `lamb-parts.svg` is the source of truth: the
+  cut-lines layer is hidden and never used by the UI. Re-tag with
+  `tools/split_lamb.py --retag` after an Inkscape save, since Inkscape drops the
+  custom `data-cut`/`class` attributes.
+- **D-29** (2026-12-16) Hoof is not a cut; add a table-only "Other notes" row.
+- **D-30** (2026-12-16) Blank sheets prefill nothing but cut names; cut names are
+  read-only, Bone is not a column, and focusing a text field selects all its text.
+- **D-31** (2026-12-16) `?` is a normal state, not a lint error. Status stages are
+  configurable in YAML; only when a sheet reaches the configured received stage
+  are missing weights listed as info-only notes. Bulk PDF flows continuously and
+  keeps each cut table on one page.

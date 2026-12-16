@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "_macros.html" import sheet_print %}
+{% block title %}Print cutsheets{% endblock %}
+{% block main %}
+<div class="titlebar no-print">
+  <h1>Print {{ sheets|length }} cutsheets</h1>
+  <div class="actions">
+    <button class="btn primary" onclick="window.print()">Print / Save as PDF</button>
+    <a class="btn" href="/">Back</a>
+  </div>
+</div>
+{% for s in sheets %}
+<section class="sheet-block">{{ sheet_print(s, diagrams[s.id], unit) }}</section>
+{% endfor %}
+{% endblock %}
+{% block scripts %}
+<script>window.addEventListener("load", () => window.print());</script>
+{% endblock %}

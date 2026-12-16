@@ -7,10 +7,10 @@ import re
 from reportlab.graphics.shapes import Circle, Drawing, Ellipse, Rect, SolidShape, String
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_LEFT
-from reportlab.lib.pagesizes import landscape, letter
+from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import inch
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from .sheets import fmt_num
 
@@ -56,12 +56,15 @@ def _path(d: str, scale: float, height: float) -> object:
     return p
 
 
-def drawing(definition: dict, scale: float = 0.48) -> Drawing | None:
+def drawing(definition: dict, max_width: float = 500) -> Drawing | None:
     svg = definition.get("svg") or {}
+    if not svg.get("outline") and not svg.get("regions"):
+        return None   # file-based diagrams are handled by the browser print view
     vb = (svg.get("viewBox") or "0 0 1000 540").split()
     if len(vb) < 4:
         return None
     w, h = float(vb[2]), float(vb[3])
+    scale = max_width / w
     d = Drawing(w * scale, h * scale)
     try:
         for region in (svg.get("zones") or []) + (svg.get("regions") or []):
@@ -109,12 +112,7 @@ def drawing(definition: dict, scale: float = 0.48) -> Drawing | None:
     return d
 
 
-def build(sheet, cfg, definition: dict) -> bytes:
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=landscape(letter),
-                            leftMargin=0.4 * inch, rightMargin=0.4 * inch,
-                            topMargin=0.4 * inch, bottomMargin=0.4 * inch,
-                            title=f"{sheet.id} cutsheet", author="cuttr")
+def sheet_story(sheet, cfg, definition: dict) -> list:
     u = cfg.unit
     story = [Paragraph(f"<b>{sheet.id}</b> — {sheet.species.capitalize()} cutsheet",
                        ParagraphStyle("title", fontName="Helvetica-Bold", fontSize=15, leading=18)),
@@ -130,18 +128,20 @@ def build(sheet, cfg, definition: dict) -> bytes:
         story.append(art)
         story.append(Spacer(1, 8))
 
-    head = ["#", "Cut", "Sub-cuts / split points", f"Wt ({u})", "Yield %",
-            "Treatment / method", "Bone", "Packaging / label", "Pkgs"]
+    has = any(v is not None for v in (sheet.live_weight, sheet.hanging_weight, sheet.carcass_weight))
+    head = ["#", "Cut", "Treatment / method", "Packaging / label"]
+    if has:
+        head += ["Pkgs", f"Wt ({u})", "Yield %"]
     rows = [[Paragraph(h, _HEAD) for h in head]]
     for c in sheet.cuts:
         pct = sheet.yield_pct(c, cfg)
-        vals = [str(c.number), c.name, c.subs,
-                fmt_num(c.weight) if c.weight is not None else "?",
-                f"{pct:.1f}" if pct is not None else "?",
-                c.treatment, c.bone, c.packaging,
-                str(c.packages) if c.packages is not None else "?"]
+        vals = [str(c.number), c.name, c.treatment, c.packaging]
+        if has:
+            vals += [str(c.packages) if c.packages is not None else "?",
+                     fmt_num(c.weight) if c.weight is not None else "?",
+                     f"{pct:.1f}" if pct is not None else "?"]
         rows.append([Paragraph(v.replace("|", "\\|"), _CELL) for v in vals])
-    widths = [22, 76, 132, 44, 42, 132, 92, 132, 42]
+    widths = [16, 58, 124, 124] + ([34, 48, 44] if has else [])
     t = Table(rows, colWidths=widths, repeatRows=1, hAlign="LEFT")
     t.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#222222")),
@@ -151,6 +151,30 @@ def build(sheet, cfg, definition: dict) -> bytes:
         ("LEFTPADDING", (0, 0), (-1, -1), 3), ("RIGHTPADDING", (0, 0), (-1, -1), 3),
         ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
     ]))
-    story.append(t)
-    doc.build(story)
+    story.append(KeepTogether(t))   # never split a cut table across pages
+    return story
+
+
+def _doc(buf, title):
+    return SimpleDocTemplate(buf, pagesize=letter,
+                             leftMargin=0.5 * inch, rightMargin=0.5 * inch,
+                             topMargin=0.5 * inch, bottomMargin=0.5 * inch,
+                             title=title, author="cuttr")
+
+
+def build(sheet, cfg, definition: dict) -> bytes:
+    buf = io.BytesIO()
+    _doc(buf, f"{sheet.id} cutsheet").build(sheet_story(sheet, cfg, definition))
+    return buf.getvalue()
+
+
+def build_many(pairs, cfg) -> bytes:
+    """One PDF with every selected cutsheet on its own page(s)."""
+    buf = io.BytesIO()
+    story = []
+    for i, (sheet, definition) in enumerate(pairs):
+        if i:
+            story.append(Spacer(1, 14))
+        story += sheet_story(sheet, cfg, definition)
+    _doc(buf, "cuttr cutsheets").build(story)
     return buf.getvalue()

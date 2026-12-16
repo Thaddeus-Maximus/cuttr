@@ -79,8 +79,9 @@ class Index:
                         continue
                     eid = str(fields.get("id") or path.stem)
                     species = str(fields.get("species") or self.cfg.raw["default_species"])
-                    s = build(eid, species, rel, fields, body)
-                    for w in lint.lint_sheet(s, self.cfg.species):
+                    s = build(eid, species, rel, fields, body,
+                              default_status=self.cfg.statuses[0][0])
+                    for w in lint.lint_sheet(s, self.cfg):
                         self.db.execute("INSERT INTO warnings VALUES (?,?,?,?,?)",
                                         (w.path, w.line, w.code, w.message, w.severity))
                     self.db.execute(

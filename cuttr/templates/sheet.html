@@ -1,15 +1,29 @@
 {% extends "base.html" %}
+{% from "_macros.html" import sheet_print %}
 {% block title %}{{ s.id }}{% endblock %}
 {% block main %}
 <div class="titlebar">
   <h1>{{ s.id }} <small>{{ s.species|capitalize }} cutsheet</small></h1>
+  <form method="post" action="/status/{{ s.id|q }}" class="statusform no-print">
+    <select name="status" aria-label="status" onchange="this.form.submit()">
+      {% for key, label in app.farm.statuses %}<option value="{{ key }}" {% if key == s.status %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </form>
   <div class="actions no-print">
-    <a class="btn" href="/s/{{ s.id|q }}/print">Print</a>
+    <button type="button" class="btn" onclick="window.print()">Print</button>
+    <form method="post" action="/rename/{{ s.id|q }}" class="renameform">
+      <input name="new" value="{{ s.id }}" aria-label="new cutsheet ID">
+      <button>Rename</button>
+    </form>
     <a class="btn" href="/s/{{ s.id|q }}.md">Markdown</a>
     <a class="btn" href="/s/{{ s.id|q }}.pdf">PDF</a>
+    <form method="post" action="/delete/{{ s.id|q }}" class="delform"
+      data-confirm="Delete {{ s.id }}? It moves to .trash so it can be recovered."><button class="danger">Delete</button></form>
   </div>
 </div>
 
+<div class="print-only">{{ sheet_print(s, diagram, unit) }}</div>
+<div class="screen-only">
 {% if warnings %}
 <div class="flash no-print">
   <b>{{ warnings|length }} unknown value{{ '' if warnings|length == 1 else 's' }}</b> —
@@ -34,28 +48,28 @@
 <section class="tablewrap">
 <table class="cuts">
   <thead><tr>
-    <th class="num">#</th>
-    <th>Cut</th>
-    <th>Sub-cuts / split points</th>
-    <th class="num">Weight ({{ app.unit() }})</th>
-    <th class="num">Yield %</th>
-    <th>Treatment / method</th>
-    <th>Bone</th>
-    <th>Packaging / label</th>
-    <th class="num">Packages</th>
+    <th class="num col-id">#</th>
+    <th class="col-cut">Cut</th>
+    <th class="col-treatment">Treatment / method</th>
+    <th class="col-packaging">Packaging / label</th>
+    {% if app.has_weights(s) %}
+    <th class="num col-packages">Packages</th>
+    <th class="num col-weight">Weight ({{ app.unit() }})</th>
+    <th class="num col-yield">Yield %</th>
+    {% endif %}
   </tr></thead>
   <tbody>
   {% for c in s.cuts %}
   <tr data-cut="{{ c.number }}">
     <td class="num"><span class="cutno">{{ c.number }}</span></td>
-    <td><input aria-label="cut name" name="c_{{ loop.index }}_name" value="{{ c.name }}"></td>
-    <td><textarea aria-label="sub-cuts" rows="2" name="c_{{ loop.index }}_subs">{{ c.subs }}</textarea></td>
+    <td class="cut-name-cell">{{ c.name }}</td>
+    <td><textarea aria-label="treatment" rows="2" name="c_{{ loop.index }}_treatment">{{ c.treatment }}</textarea></td>
+    <td><textarea aria-label="packaging" rows="2" name="c_{{ loop.index }}_packaging">{{ c.packaging }}</textarea></td>
+    {% if app.has_weights(s) %}
+    <td class="num"><input aria-label="packages" inputmode="numeric" name="c_{{ loop.index }}_packages" value="{{ app.num(c.packages) }}" placeholder="?"></td>
     <td class="num"><input aria-label="weight" inputmode="decimal" name="c_{{ loop.index }}_weight" value="{{ app.num(c.weight) }}" placeholder="?"></td>
     <td class="num yield" data-yield="{{ app.yield_pct(s, c) }}">{{ app.yield_pct(s, c) or "?" }}</td>
-    <td><textarea aria-label="treatment" rows="2" name="c_{{ loop.index }}_treatment">{{ c.treatment }}</textarea></td>
-    <td><input aria-label="bone" name="c_{{ loop.index }}_bone" value="{{ c.bone }}"></td>
-    <td><textarea aria-label="packaging" rows="2" name="c_{{ loop.index }}_packaging">{{ c.packaging }}</textarea></td>
-    <td class="num"><input aria-label="packages" inputmode="numeric" name="c_{{ loop.index }}_packages" value="{{ app.num(c.packages) }}" placeholder="?"></td>
+    {% endif %}
   </tr>
   {% endfor %}
   </tbody>
@@ -67,4 +81,5 @@
   <span class="muted small">Edits write straight back to the cutsheet's Markdown file.</span>
 </div>
 </form>
+</div>
 {% endblock %}
