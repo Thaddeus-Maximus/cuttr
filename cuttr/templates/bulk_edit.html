@@ -6,41 +6,52 @@
   <div class="actions"><button class="primary" form="bulkedit">Save all</button>
     <a class="btn" href="/">Cancel</a></div>
 </div>
-<p class="muted small">Editing sheets of one species together. Empty fields stay empty; <b>?</b> means not known yet.</p>
+<p class="muted small">One column per cutsheet. Treatment sits above packaging/label; weights are hidden until a sheet has them.</p>
 <form id="bulkedit" method="post" action="/bulk/edit/save">
-{% for s in sheets %}
-{% set e = loop.index0 %}
-<input type="hidden" name="sheet" value="{{ s.id }}">
-<section class="edit-card">
-  <h2>{{ s.id }} <small>{{ s.species|capitalize }} · {{ app.farm.status_label(s.status) }}</small></h2>
-  <div class="weights">
-    <label>Live ({{ unit }}) <input name="e{{ e }}_live_weight" value="{{ app.num(s.live_weight) }}" placeholder="?"></label>
-    <label>Hanging ({{ unit }}) <input name="e{{ e }}_hanging_weight" value="{{ app.num(s.hanging_weight) }}" placeholder="?"></label>
-    <label>Carcass ({{ unit }}) <input name="e{{ e }}_carcass_weight" value="{{ app.num(s.carcass_weight) }}" placeholder="?"></label>
-  </div>
-  <table class="cuts">
-    <thead><tr>
-      <th class="num col-id">#</th><th class="col-cut">Cut</th>
-      <th class="col-treatment">Treatment / method</th><th class="col-packaging">Packaging / label</th>
-      {% if app.has_weights(s) %}<th class="num col-packages">Packages</th>
-      <th class="num col-weight">Weight ({{ unit }})</th><th class="num col-yield">Yield %</th>{% endif %}
-    </tr></thead>
-    <tbody>
-    {% for c in s.cuts %}
-    <tr data-cut="{{ c.number }}">
-      <td class="num">{{ c.number }}</td><td class="cut-name-cell">{{ c.name }}</td>
-      <td><textarea rows="2" name="e{{ e }}_c_{{ loop.index }}_treatment">{{ c.treatment }}</textarea></td>
-      <td><textarea rows="2" name="e{{ e }}_c_{{ loop.index }}_packaging">{{ c.packaging }}</textarea></td>
-      {% if app.has_weights(s) %}
-      <td class="num"><input inputmode="numeric" name="e{{ e }}_c_{{ loop.index }}_packages" value="{{ app.num(c.packages) }}" placeholder="?"></td>
-      <td class="num"><input inputmode="decimal" name="e{{ e }}_c_{{ loop.index }}_weight" value="{{ app.num(c.weight) }}" placeholder="?"></td>
-      <td class="num">{{ app.yield_pct(s, c) or "?" }}</td>
+{% for s in sheets %}<input type="hidden" name="sheet" value="{{ s.id }}">{% endfor %}
+<table class="bulkedit">
+  <thead><tr>
+    <th class="bulk-label">#</th><th class="bulk-label">Cut</th>
+    {% for col in columns %}<th>{{ col.s.id }}<br><small>{{ app.farm.status_label(col.s.status) }}</small></th>{% endfor %}
+  </tr></thead>
+  <tbody>
+  <tr class="bulk-weights">
+    <td class="bulk-label">Live</td><td class="bulk-label">{{ unit }}</td>
+    {% for col in columns %}<td><input inputmode="decimal" name="e{{ loop.index0 }}_live_weight"
+      value="{{ app.num(col.s.live_weight) }}" placeholder="?"></td>{% endfor %}
+  </tr>
+  <tr class="bulk-weights">
+    <td class="bulk-label">Hanging</td><td class="bulk-label">{{ unit }}</td>
+    {% for col in columns %}<td><input inputmode="decimal" name="e{{ loop.index0 }}_hanging_weight"
+      value="{{ app.num(col.s.hanging_weight) }}" placeholder="?"></td>{% endfor %}
+  </tr>
+  <tr class="bulk-weights">
+    <td class="bulk-label">Carcass</td><td class="bulk-label">{{ unit }}</td>
+    {% for col in columns %}<td><input inputmode="decimal" name="e{{ loop.index0 }}_carcass_weight"
+      value="{{ app.num(col.s.carcass_weight) }}" placeholder="?"></td>{% endfor %}
+  </tr>
+  {% for c in rows %}
+  <tr>
+    <td class="bulk-label">{{ c.number }}</td><td class="bulk-name">{{ c.name }}</td>
+    {% for col in columns %}
+    {% set sc = col.cuts.get(c.number) %}
+    <td>
+      {% if sc %}
+      <textarea rows="2" name="e{{ loop.index0 }}_c_{{ c.number }}_treatment" placeholder="treatment / method">{{ sc.treatment }}</textarea>
+      <textarea rows="2" name="e{{ loop.index0 }}_c_{{ c.number }}_packaging" placeholder="packaging / label">{{ sc.packaging }}</textarea>
+      {% if col.has_weights %}
+      <div class="bulk-nums">
+        <input inputmode="numeric" name="e{{ loop.index0 }}_c_{{ c.number }}_packages" value="{{ app.num(sc.packages) }}" placeholder="pkgs">
+        <input inputmode="decimal" name="e{{ loop.index0 }}_c_{{ c.number }}_weight" value="{{ app.num(sc.weight) }}" placeholder="lb">
+        <span class="muted small">{{ app.yield_pct(col.s, sc) or "?" }}%</span>
+      </div>
       {% endif %}
-    </tr>
+      {% endif %}
+    </td>
     {% endfor %}
-    </tbody>
-  </table>
-</section>
-{% endfor %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
 </form>
 {% endblock %}

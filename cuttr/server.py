@@ -173,7 +173,10 @@ class App:
         sheets = self.farm.selected(form.getlist("sheet"))
         if not sheets:
             raise WriteError("no cutsheets selected")
-        return self.page("bulk_edit.html", sheets=sheets, unit=self.farm.config.unit)
+        columns = [{"s": s, "cuts": {c.number: c for c in s.cuts},
+                    "has_weights": self.has_weights(s)} for s in sheets]
+        return self.page("bulk_edit.html", sheets=sheets, columns=columns,
+                         rows=sheets[0].cuts, unit=self.farm.config.unit)
 
     def r_bulk_edit_save(self, form, **_):
         ids = form.getlist("sheet")
