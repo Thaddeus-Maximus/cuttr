@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import re
+from html import escape
 
 from reportlab.graphics.shapes import Circle, Drawing, Ellipse, Rect, SolidShape, String
 from reportlab.lib import colors
@@ -17,6 +18,12 @@ from .sheets import fmt_num
 _TOK = re.compile(r"[MLCZmlcz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
 _CELL = ParagraphStyle("cell", fontName="Helvetica", fontSize=7.2, leading=8.8, alignment=TA_LEFT)
 _HEAD = ParagraphStyle("head", fontName="Helvetica-Bold", fontSize=7.4, leading=9, textColor=colors.white)
+
+
+def cell_text(v) -> str:
+    """Escape a value for a ReportLab Paragraph, keeping typed line breaks."""
+    s = escape(str(v)).replace("\r\n", "\n").replace("\r", "\n")
+    return s.replace("|", "\\|").replace("\n", "<br/>")
 
 
 def _path(d: str, scale: float, height: float) -> object:
@@ -132,7 +139,7 @@ def sheet_story(sheet, cfg, definition: dict) -> list:
     head = ["#", "Cut", "Treatment / method", "Packaging / label"]
     if has:
         head += ["Pkgs", f"Wt ({u})", "Yield %"]
-    rows = [[Paragraph(h, _HEAD) for h in head]]
+    rows = [[Paragraph(cell_text(h), _HEAD) for h in head]]
     for c in sheet.cuts:
         pct = sheet.yield_pct(c, cfg)
         vals = [str(c.number), c.name, c.treatment, c.packaging]
@@ -140,7 +147,7 @@ def sheet_story(sheet, cfg, definition: dict) -> list:
             vals += [str(c.packages) if c.packages is not None else "?",
                      fmt_num(c.weight) if c.weight is not None else "?",
                      f"{pct:.1f}" if pct is not None else "?"]
-        rows.append([Paragraph(v.replace("|", "\\|"), _CELL) for v in vals])
+        rows.append([Paragraph(cell_text(v), _CELL) for v in vals])
     widths = [16, 58, 124, 124] + ([34, 48, 44] if has else [])
     t = Table(rows, colWidths=widths, repeatRows=1, hAlign="LEFT")
     t.setStyle(TableStyle([

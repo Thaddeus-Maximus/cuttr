@@ -202,7 +202,7 @@ table.cuts tr.active td { border-bottom-color: #bbb; }
   .print-head { display: block; }
   .drawing svg { display: block; width: 100%; max-width: 100%; height: auto; }
   table.cuts { min-width: 0; width: 100%; table-layout: fixed; font-size: 7.5pt; }
-  table.cuts th, table.cuts td { padding: .15rem .25rem; overflow-wrap: anywhere; word-break: break-word; }
+  table.cuts th, table.cuts td { padding: .15rem .25rem; overflow-wrap: anywhere; word-break: break-word; white-space: pre-wrap; }
   .cut-name-cell { font-weight: 650; }
   .weights { margin: .3rem 0; }
   .sheet-block { page-break-after: always; break-after: page; }

@@ -4,4 +4,4 @@
 - [x] bulk pdf /print (checkboxes on main page)
 - [x] autogenerate cutsheet ids on the /create page after a species is selected
 # Bugs
-- [ ] 
+- [x] pdf doesnt render newlines in tables
