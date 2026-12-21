@@ -81,7 +81,7 @@ def test_bulk_actions_and_next_id(app, root):
 def test_inventory_crud_and_from_cut(app, root):
     page = app.dispatch("GET", "/inventory", {}, Form({}))
     assert "No inventory items yet" in page
-    assert 'id="addrow-template"' in page and 'id="addrows"' in page
+    assert '<template id="addrow-template">' in page and 'id="addrows"' in page
 
     with pytest.raises(Redirect):
         app.dispatch("POST", "/inventory", {}, Form({
@@ -101,8 +101,11 @@ def test_inventory_crud_and_from_cut(app, root):
         app.dispatch("POST", "/inventory/save-all", {}, Form({
             "item": [eid], "i0_name": ["Pork shoulder roast"], "i0_size": ["2.0"],
             "i0_count": ["3"], "i0_source": ["hog-001"], "i0_cut": ["1"],
-            "i0_date": [""], "i0_notes": ["roast"]}))
+            "i0_date": [""], "i0_notes": ["roast"],
+            "name": ["New roast"], "size": ["5"], "count": ["2"],
+            "source": [""], "cut": [""], "date": [""], "notes": [""]}))
     assert next(i for i in app.farm.inventory() if i.id == eid).total == 6
+    assert any(i.name == "New roast" and i.total == 10 for i in app.farm.inventory())
 
     with pytest.raises(Redirect):
         app.dispatch("POST", "/create", {}, Form({"id": ["hog-cut"], "species": ["hog"]}))

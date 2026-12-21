@@ -167,7 +167,7 @@ class App:
     def r_inventory(self, query, **_):
         return self.page("inventory.html", items=self.farm.inventory(), unit=self.farm.config.unit)
 
-    def r_inventory_add(self, form, **_):
+    def _add_inventory_rows(self, form) -> None:
         fields = ("name", "size", "count", "source", "cut", "date", "notes", "unit")
         for i, name in enumerate(form.getlist("name")):
             if not name.strip():
@@ -175,6 +175,9 @@ class App:
             values = {k: (form.getlist(k) or [""])[i] if i < len(form.getlist(k)) else ""
                       for k in fields}
             self.farm.add_inventory(values)
+
+    def r_inventory_add(self, form, **_):
+        self._add_inventory_rows(form)
         raise Redirect("/inventory")
 
     def r_inventory_from_cut(self, form, **_):
@@ -197,6 +200,7 @@ class App:
             prefix = f"i{i}_"
             sub = {k[len(prefix):]: v for k, v in form.items() if k.startswith(prefix)}
             self.farm.update_inventory(eid, sub)
+        self._add_inventory_rows(form)
         raise Redirect("/inventory")
 
     def r_inventory_save(self, eid, form, **_):

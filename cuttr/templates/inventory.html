@@ -18,67 +18,73 @@
     {{ app.num(items|map(attribute='total')|sum) }} {{ unit }} total</span>
 </div>
 
-<form method="post" action="/inventory" class="panel inv-add no-print" id="addform">
-  <div class="row" style="margin-bottom:.5rem">
-    <h2 style="margin:0">Add items</h2>
-    <button type="button" id="addrow">+ Add row</button>
-    <button class="primary">Add all</button>
-    <span class="muted small">Tab moves between fields; Enter adds another row.</span>
+<form method="post" action="/inventory/save-all" class="no-print" id="invform">
+  <div class="panel inv-add">
+    <div class="row" style="margin-bottom:.5rem">
+      <h2 style="margin:0">Add items</h2>
+      <button type="button" id="addrow">+ Add row</button>
+      <button class="primary">Save all</button>
+      <span class="muted small">Tab switches fields · Enter adds a blank row · Shift+Enter copies the row and jumps to weight.</span>
+    </div>
+    <table class="inv-add-table">
+      <thead><tr><th>Item</th><th>Size ({{ unit }})</th><th>Qty</th><th>Source</th>
+        <th>Cut #</th><th>Date</th><th>Notes</th></tr></thead>
+      <tbody id="addrows">{{ add_row(unit) }}</tbody>
+    </table>
   </div>
-  <table class="inv-add-table">
-    <thead><tr><th>Item</th><th>Size ({{ unit }})</th><th>Qty</th><th>Source</th>
-      <th>Cut #</th><th>Date</th><th>Notes</th></tr></thead>
-    <tbody id="addrows">{{ add_row(unit) }}</tbody>
+
+  {% if items %}
+  <div class="row" style="margin:.8rem 0"><button class="primary">Save all</button>
+    <span class="muted small">Edits write back to inventory.yaml; new rows above are added on save.</span></div>
+  <table class="invlist">
+    <thead><tr><th>Item</th><th>Size ({{ unit }})</th><th>Qty</th><th>Total ({{ unit }})</th>
+      <th>Source</th><th>Date</th><th>Notes</th><th></th></tr></thead>
+    <tbody>
+    {% for it in items %}
+    <tr>
+      <input type="hidden" name="item" value="{{ it.id }}">
+      <td><input name="i{{ loop.index0 }}_name" value="{{ it.name }}"></td>
+      <td><input inputmode="decimal" name="i{{ loop.index0 }}_size" value="{{ app.num(it.size) }}" placeholder="?"></td>
+      <td><input inputmode="numeric" name="i{{ loop.index0 }}_count" value="{{ it.count }}"></td>
+      <td class="num">{{ app.num(it.total) }}</td>
+      <td><input name="i{{ loop.index0 }}_source" value="{{ it.source }}" placeholder="—">
+        <input inputmode="numeric" name="i{{ loop.index0 }}_cut" value="{{ app.num(it.cut) }}" placeholder="cut #" style="width:5rem"></td>
+      <td><input name="i{{ loop.index0 }}_date" value="{{ it.date }}" placeholder="—"></td>
+      <td><textarea rows="2" name="i{{ loop.index0 }}_notes">{{ it.notes }}</textarea></td>
+      <td><button class="danger" formaction="/inventory/{{ it.id|q }}/delete"
+          data-confirm="Delete {{ it.id }} from inventory?">Delete</button></td>
+    </tr>
+    {% endfor %}
+    </tbody>
   </table>
+  {% else %}
+  <p class="empty">No inventory items yet. Add one above, or use “Add to inventory” on a cutsheet row.</p>
+  {% endif %}
 </form>
 <template id="addrow-template">{{ add_row(unit) }}</template>
-
-{% if items %}
-<form id="invform" method="post" action="/inventory/save-all" class="no-print">
-<div class="row" style="margin:.8rem 0"><button class="primary">Save all</button>
-  <span class="muted small">Edits write back to inventory.yaml.</span></div>
-<table class="invlist">
-  <thead><tr><th>Item</th><th>Size ({{ unit }})</th><th>Qty</th><th>Total ({{ unit }})</th>
-    <th>Source</th><th>Date</th><th>Notes</th><th></th></tr></thead>
-  <tbody>
-  {% for it in items %}
-  <tr>
-    <input type="hidden" name="item" value="{{ it.id }}">
-    <td><input name="i{{ loop.index0 }}_name" value="{{ it.name }}"></td>
-    <td><input inputmode="decimal" name="i{{ loop.index0 }}_size" value="{{ app.num(it.size) }}" placeholder="?"></td>
-    <td><input inputmode="numeric" name="i{{ loop.index0 }}_count" value="{{ it.count }}"></td>
-    <td class="num">{{ app.num(it.total) }}</td>
-    <td><input name="i{{ loop.index0 }}_source" value="{{ it.source }}" placeholder="—">
-      <input inputmode="numeric" name="i{{ loop.index0 }}_cut" value="{{ app.num(it.cut) }}" placeholder="cut #" style="width:5rem"></td>
-    <td><input name="i{{ loop.index0 }}_date" value="{{ it.date }}" placeholder="—"></td>
-    <td><textarea rows="2" name="i{{ loop.index0 }}_notes">{{ it.notes }}</textarea></td>
-    <td><button class="danger" formaction="/inventory/{{ it.id|q }}/delete"
-        data-confirm="Delete {{ it.id }} from inventory?">Delete</button></td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-</form>
-{% else %}
-<p class="empty">No inventory items yet. Add one above, or use “Add to inventory” on a cutsheet row.</p>
-{% endif %}
 {% endblock %}
 {% block scripts %}
 <script>
 (() => {
   const body = document.getElementById("addrows");
   const template = document.getElementById("addrow-template");
-  function addRow() {
+
+  function addRow(copyFrom) {
     const row = template.content.firstElementChild.cloneNode(true);
-    body.appendChild(row);
-    row.querySelector("input").focus();
-  }
-  document.getElementById("addrow").addEventListener("click", addRow);
-  document.addEventListener("keydown", (ev) => {
-    if (ev.key === "Enter" && ev.target.matches("#addrows input")) {
-      ev.preventDefault();
-      addRow();
+    if (copyFrom) {
+      const from = Array.from(copyFrom.querySelectorAll("input, textarea"));
+      const to = Array.from(row.querySelectorAll("input, textarea"));
+      from.forEach((source, i) => { if (to[i]) to[i].value = source.value; });
     }
+    body.appendChild(row);
+    (copyFrom ? row.querySelector('[name="size"]') : row.querySelector("input")).focus();
+  }
+
+  document.getElementById("addrow").addEventListener("click", () => addRow());
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter" || !ev.target.matches("#addrows input")) return;
+    ev.preventDefault();
+    addRow(ev.shiftKey ? ev.target.closest("#addrows tr") : null);
   });
 })();
 </script>
