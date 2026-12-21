@@ -81,8 +81,7 @@
 {% else %}
 {% for g in groups %}
 <details class="inv-group" data-search="{{ g.search }}">
-  <summary>{{ g.name }} <span class="muted small">{{ g.rows|length }} line{{ '' if g.rows|length == 1 else 's' }} ·
-    {{ app.num(g.total) }} {{ unit }}</span></summary>
+  <summary>{{ g.name }} <span class="muted small">{{ app.num(g.total) }} {{ unit }}</span></summary>
   <table class="invlist browse">
     <tbody>
     {% for idx, it in g.rows %}

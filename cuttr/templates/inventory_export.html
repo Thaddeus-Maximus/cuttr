@@ -30,7 +30,7 @@ td.num, th.num { text-align: right; }
 </div>
 {% for g in groups %}
 <details class="inv-group" data-search="{{ g.search }}">
-  <summary>{{ g.name }} <span>{{ g.rows|length }} lines · {{ g.total|round(2) }} {{ unit }}</span></summary>
+  <summary>{{ g.name }} <span>{{ g.total|round(2) }} {{ unit }}</span></summary>
   <table>
     <thead><tr><th>Line</th><th class="num">Size ({{ unit }})</th><th class="num">Qty</th>
       <th class="num">Total ({{ unit }})</th><th>Source</th><th>Notes</th></tr></thead>
