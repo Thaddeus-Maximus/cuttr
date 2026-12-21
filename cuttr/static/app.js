@@ -10,17 +10,20 @@
   const sidebar = document.getElementById("sidebar");
   const backdrop = document.getElementById("nav-backdrop");
   if (menuToggle && sidebar && backdrop) {
+    const isMobile = () => window.matchMedia("(max-width: 720px)").matches;
     const setNav = (open) => {
-      sidebar.classList.toggle("open", open);
-      sidebar.setAttribute("aria-hidden", String(!open));
-      backdrop.hidden = !open;
-      menuToggle.setAttribute("aria-expanded", String(open));
+      const show = open && isMobile();
+      sidebar.classList.toggle("open", show);
+      sidebar.setAttribute("aria-hidden", String(!show));
+      backdrop.hidden = !show;
+      menuToggle.setAttribute("aria-expanded", String(show));
     };
     menuToggle.addEventListener("click", () => setNav(!sidebar.classList.contains("open")));
     document.getElementById("nav-close").addEventListener("click", () => setNav(false));
     backdrop.addEventListener("click", () => setNav(false));
     sidebar.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => setNav(false)));
     document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") setNav(false); });
+    window.addEventListener("resize", () => { if (!isMobile()) setNav(false); });
   }
 
   window.initCartSteppers = (scope = document) => {
