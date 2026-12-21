@@ -22,6 +22,8 @@ DEFAULTS = {
     "inventory_file": "inventory.yaml",
     "cart_file": "cart.yaml",
     "orders_dir": "orders",
+    "admin_user": "admin",
+    "admin_password": "admin",
 }
 
 
@@ -90,6 +92,14 @@ class Config:
     @property
     def orders_dir(self) -> str:
         return str(self.raw["orders_dir"])
+
+    @property
+    def admin_user(self) -> str:
+        return str(self.raw["admin_user"])
+
+    @property
+    def admin_password(self) -> str:
+        return str(self.raw["admin_password"])
 
     @property
     def yield_basis(self) -> str:

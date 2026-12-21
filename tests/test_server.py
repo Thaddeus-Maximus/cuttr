@@ -13,7 +13,9 @@ from http.server import ThreadingHTTPServer
 
 @pytest.fixture
 def app(farm):
-    return App(farm)
+    a = App(farm)
+    a._local.admin = True
+    return a
 
 
 def test_home_and_create_pages(app):
@@ -195,6 +197,34 @@ def test_inventory_crud_and_from_cut(app, root):
     assert eid not in [i.id for i in app.farm.inventory()]
 
 
+def test_auth_gates_admin_pages(app):
+    app._local.admin = False
+    with pytest.raises(Redirect) as r:
+        app.dispatch("GET", "/", {}, Form({}))
+    assert r.value.url.startswith("/login")
+
+    assert "cart-cell" in app.dispatch("GET", "/inventory", {}, Form({}))
+    with pytest.raises(Redirect):
+        app.dispatch("GET", "/inventory", {"mode": "edit"}, Form({}))
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/create", {}, Form({"id": ["x"], "species": ["hog"]}))
+    assert "Cart" in app.dispatch("GET", "/cart", {}, Form({}))
+
+    bad = app.dispatch("POST", "/login", {}, Form({
+        "username": ["admin"], "password": ["wrong"]}))
+    assert "Wrong username or password" in bad
+
+    with pytest.raises(Redirect) as r:
+        app.dispatch("POST", "/login", {}, Form({
+            "username": ["admin"], "password": ["admin"], "next": ["/"]}))
+    assert r.value.url == "/" and "Set-Cookie" in r.value.headers
+    assert app.is_admin()
+
+    with pytest.raises(Redirect):
+        app.dispatch("GET", "/logout", {}, Form({}))
+    assert not app.is_admin()
+
+
 def test_hidden_number_columns_and_bulk_edit(app, root):
     with pytest.raises(Redirect):
         app.dispatch("POST", "/create", {}, Form({"id": ["hog-a"], "species": ["hog"]}))
@@ -277,7 +307,9 @@ def test_http_post_does_not_deadlock(app):
         app.farm.create({"id": "hog-004", "species": "hog"})
         data = urllib.parse.urlencode({"hanging_weight": "170", "c_1_weight": "25"}).encode()
         url = f"http://127.0.0.1:{httpd.server_port}/s/hog-004"
-        with urllib.request.urlopen(urllib.request.Request(url, data=data), timeout=5) as res:
+        request = urllib.request.Request(
+            url, data=data, headers={"Cookie": f"cuttr_session={app.session_token}"})
+        with urllib.request.urlopen(request, timeout=5) as res:
             assert res.status == 200
         assert app.farm.sheet("hog-004").cuts[0].weight == 25
     finally:

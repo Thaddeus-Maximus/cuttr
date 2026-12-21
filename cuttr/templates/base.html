@@ -18,6 +18,7 @@
     <a href="/cart">Cart{% set c = app.cart_count() %}{% if c %} <span class="badge status">{{ c }}</span>{% endif %}</a>
     <a href="/orders">Orders</a>
     <a href="/lint">Lint{% set n = app.warning_count() %}{% if n %} <span class="lintcount">{{ n }}</span>{% endif %}</a>
+    {% if is_admin() %}<a href="/logout">Log out</a>{% else %}<a href="/login">Log in</a>{% endif %}
   </nav>
 </header>
 <main>
@@ -34,6 +35,7 @@
   <a href="/inventory">Inventory</a>
   <a href="/cart">Cart</a>
   <a href="/lint">Lint{% if n %} <span class="lintcount">{{ n }}</span>{% endif %}</a>
+  <a href="{% if is_admin() %}/logout{% else %}/login{% endif %}">{% if is_admin() %}Log out{% else %}Log in{% endif %}</a>
 </nav>
 <script src="{{ static('app.js') }}"></script>
 {% block scripts %}{% endblock %}

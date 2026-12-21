@@ -1,11 +1,15 @@
 """`cuttr server`: stdlib HTTP server + Jinja2 templates."""
 from __future__ import annotations
 
+import hmac
 import json
 import mimetypes
 import re
+import secrets
+import threading
 import traceback
 from datetime import datetime
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
@@ -21,8 +25,9 @@ STATIC = Path(__file__).parent / "static"
 
 
 class Redirect(Exception):
-    def __init__(self, url: str):
+    def __init__(self, url: str, headers: dict | None = None):
         self.url = url
+        self.headers = headers or {}
 
 
 class NotFound(Exception):
@@ -37,10 +42,12 @@ class App:
     def __init__(self, farm: Cuttr):
         self.farm = farm
         self.lock = farm.index.lock
+        self.session_token = secrets.token_urlsafe(24)
+        self._local = threading.local()
         self.env = Environment(loader=PackageLoader("cuttr", "templates"),
                                autoescape=select_autoescape(["html"]), trim_blocks=True,
                                lstrip_blocks=True, extensions=["jinja2.ext.do"])
-        self.env.globals.update(app=self, now=datetime.now,
+        self.env.globals.update(app=self, is_admin=lambda: self.is_admin(), now=datetime.now,
                                 inline=render.inline, static=self.static_url)
         self.env.filters.update(q=lambda s: quote(str(s)))
 
@@ -76,6 +83,9 @@ class App:
 
     # --- routing -------------------------------------------------------------
     ROUTES = [
+        ("GET", r"/login", "login"),
+        ("POST", r"/login", "login_post"),
+        ("GET", r"/logout", "logout"),
         ("GET", r"/", "home"),
         ("GET", r"/create", "create"),
         ("POST", r"/create", "create_save"),
@@ -109,12 +119,27 @@ class App:
         ("POST", r"/status/(?P<eid>[^/]+)", "status"),
     ]
 
+    ADMIN_ONLY = {
+        "home", "create", "create_save", "lint", "api_next_id",
+        "bulk_delete", "bulk_edit", "bulk_edit_save", "bulk_print", "bulk_pdf",
+        "download", "print", "sheet", "sheet_save",
+        "delete", "rename", "status", "inventory_save", "inventory_delete",
+        "inventory_from_cut", "inventory_save_all",
+    }
+
+    def is_admin(self) -> bool:
+        return bool(getattr(self._local, "admin", False))
+
     def dispatch(self, method: str, path: str, query: dict, form: dict):
         for m, pattern, name in self.ROUTES:
             if m != method:
                 continue
             mt = re.fullmatch(pattern, path)
             if mt:
+                if (name in self.ADMIN_ONLY
+                        or (name == "inventory" and query.get("mode") == "edit")) \
+                        and not self.is_admin():
+                    raise Redirect("/login?next=" + quote(path))
                 kw = {k: unquote(v) for k, v in mt.groupdict().items()}
                 return getattr(self, "r_" + name)(query=query, form=form, **kw)
         raise NotFound()
@@ -228,6 +253,27 @@ class App:
         if order is None:
             raise NotFound()
         return self.page("order.html", order=order)
+
+    def r_login(self, query, **_):
+        return self.page("login.html", next=query.get("next", ""), error="")
+
+    def r_login_post(self, form, **_):
+        cfg = self.farm.config
+        ok = (hmac.compare_digest(form.get("username", ""), cfg.admin_user)
+              and hmac.compare_digest(form.get("password", ""), cfg.admin_password))
+        target = form.get("next", "")
+        if not target.startswith("/"):
+            target = "/"
+        if ok:
+            self._local.admin = True
+            raise Redirect(target, headers={
+                "Set-Cookie": f"cuttr_session={self.session_token}; Path=/; HttpOnly; SameSite=Lax"})
+        return self.page("login.html", next=target, error="Wrong username or password")
+
+    def r_logout(self, **_):
+        self._local.admin = False
+        raise Redirect("/login", headers={
+            "Set-Cookie": "cuttr_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"})
 
     def r_inventory(self, query, **_):
         items = sorted(self.farm.inventory(), key=lambda i: (i.name.casefold(), i.size or 0))
@@ -395,6 +441,11 @@ def make_handler(app: App):
                     ctype = mimetypes.guess_type(p.name)[0] or "application/octet-stream"
                     return self._send(200, p.read_bytes(), ctype,
                                       {"Cache-Control": "max-age=86400" if "v=" in url.query else "no-cache"})
+                cookie = SimpleCookie()
+                cookie.load(self.headers.get("Cookie", ""))
+                token = cookie.get("cuttr_session")
+                app._local.admin = bool(token and hmac.compare_digest(
+                    token.value, app.session_token))
                 form = Form({})
                 if method == "POST":
                     if not self._same_origin():
@@ -410,7 +461,9 @@ def make_handler(app: App):
                     return self._send(200, out[1], out[0], out[2] if len(out) > 2 else None)
                 return self._send(200, out.encode("utf-8"))
             except Redirect as r:
-                self._send(303, b"", headers={"Location": r.url})
+                headers = dict(r.headers)
+                headers["Location"] = r.url
+                self._send(303, b"", headers=headers)
             except NotFound:
                 self._send(404, app.page("error.html", title="Not found",
                                          message=f"Nothing at {path}").encode("utf-8"))

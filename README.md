@@ -18,6 +18,13 @@ cuttr server                   # http://127.0.0.1:8715
 |---|---|
 | `cuttr server [--port] [--host] [--root]` | Index, print a summary, run the web UI
 
+## Login
+
+`admin` / `admin` (overridable with `admin_user` / `admin_password` in
+`cuttr.yaml`) unlocks editing, cutsheets and bulk actions. Everyone else can
+browse inventory, add to cart, check out and view orders. Sessions are a cookie
+held in memory, so they expire when the service restarts.
+
 ## Taking stock (cart + orders)
 
 `/inventory` opens in browse mode: search, nested groups, and a Take button with
