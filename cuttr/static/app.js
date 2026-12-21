@@ -6,6 +6,23 @@
     if (banner) banner.hidden = true;
   }
 
+  const menuToggle = document.getElementById("menu-toggle");
+  const sidebar = document.getElementById("sidebar");
+  const backdrop = document.getElementById("nav-backdrop");
+  if (menuToggle && sidebar && backdrop) {
+    const setNav = (open) => {
+      sidebar.classList.toggle("open", open);
+      sidebar.setAttribute("aria-hidden", String(!open));
+      backdrop.hidden = !open;
+      menuToggle.setAttribute("aria-expanded", String(open));
+    };
+    menuToggle.addEventListener("click", () => setNav(!sidebar.classList.contains("open")));
+    document.getElementById("nav-close").addEventListener("click", () => setNav(false));
+    backdrop.addEventListener("click", () => setNav(false));
+    sidebar.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => setNav(false)));
+    document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") setNav(false); });
+  }
+
   window.initCartSteppers = (scope = document) => {
     scope.querySelectorAll(".cart-cell").forEach((cell) => {
       const input = cell.querySelector("input");

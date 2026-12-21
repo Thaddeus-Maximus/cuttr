@@ -22,7 +22,8 @@ def test_home_and_create_pages(app):
     home = app.dispatch("GET", "/cutsheets", {}, Form({}))
     assert "Cutsheets" in home and "New cutsheet" in home
     topbar = app.dispatch("GET", "/inventory", {}, Form({}))
-    assert 'href="/create">New cutsheet' not in topbar
+    desktop = topbar.split('class="desktop-nav"')[1].split("</nav>")[0]
+    assert 'href="/create"' not in desktop
     assert "No inventory items yet" in app.dispatch("GET", "/inventory", {}, Form({}))
     page = app.dispatch("GET", "/create", {}, Form({}))
     assert "New cutsheet" in page and "copy_carcass" in page

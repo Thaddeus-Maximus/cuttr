@@ -11,7 +11,7 @@
 <body{% block body_attrs %}{% endblock %}>
 <header class="top">
   <a class="brand" href="/inventory">cuttr</a>
-  <nav>
+  <nav class="desktop-nav">
     <a href="/cutsheets" data-match="/cutsheets">Cutsheets</a>
     <a href="/inventory">Inventory</a>
     <a href="/cart">Cart{% set c = app.cart_count() %}{% if c %} <span class="badge status">{{ c }}</span>{% endif %}</a>
@@ -19,6 +19,8 @@
     <a href="/lint">Lint{% set n = app.warning_count() %}{% if n %} <span class="lintcount">{{ n }}</span>{% endif %}</a>
     {% if is_admin() %}<a href="/logout">Log out</a>{% else %}<a href="/login">Log in</a>{% endif %}
   </nav>
+  <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Open navigation"
+    aria-expanded="false" aria-controls="sidebar">☰</button>
 </header>
 <main>
 {% block main %}{% endblock %}
@@ -28,13 +30,25 @@
   <a href="/cart">View cart</a>
   <a class="btn primary" href="/cart#checkout">Checkout</a>
 </div>
-<nav class="tabbar">
-  <a href="/cutsheets" data-match="/cutsheets">Sheets</a>
-  <a href="/inventory" class="add">Inventory</a>
-  <a href="/cart">Cart</a>
-  <a href="/lint">Lint{% if n %} <span class="lintcount">{{ n }}</span>{% endif %}</a>
-  <a href="{% if is_admin() %}/logout{% else %}/login{% endif %}">{% if is_admin() %}Log out{% else %}Log in{% endif %}</a>
-</nav>
+<div id="nav-backdrop" class="nav-backdrop" hidden></div>
+<aside id="sidebar" class="sidebar" aria-hidden="true">
+  <div class="sidebar-head">
+    <span>cuttr</span>
+    <button type="button" id="nav-close" aria-label="Close navigation">×</button>
+  </div>
+  <nav>
+    <a href="/inventory">Inventory</a>
+    <a href="/cart">Cart{% if c %} <span class="badge status">{{ c }}</span>{% endif %}</a>
+    <a href="/orders">Orders</a>
+    <a href="/cutsheets">Cutsheets</a>
+    {% if is_admin() %}
+    <a href="/create">New cutsheet</a>
+    <a href="/inventory?mode=edit">Edit inventory</a>
+    {%- endif %}
+    <a href="/lint">Lint{% if n %} <span class="lintcount">{{ n }}</span>{% endif %}</a>
+    {% if is_admin() %}<a href="/logout">Log out</a>{% else %}<a href="/login">Log in</a>{% endif %}
+  </nav>
+</aside>
 <script src="{{ static('app.js') }}"></script>
 {% block scripts %}{% endblock %}
 </body>
