@@ -123,6 +123,17 @@ class Cuttr:
     def set_cart(self, counts: dict[str, int]) -> None:
         ord_mod.set_cart(self.root, self.cfg, counts)
 
+    def set_cart_item(self, eid: str, qty: int) -> int:
+        available = self.remaining(eid)
+        qty = max(0, min(int(qty), max(0, available)))
+        cart = self.cart()
+        if qty > 0:
+            cart[eid] = qty
+        else:
+            cart.pop(eid, None)
+        ord_mod.set_cart(self.root, self.cfg, cart)
+        return qty
+
     def remove_from_cart(self, eid: str) -> None:
         cart = self.cart()
         cart.pop(eid, None)

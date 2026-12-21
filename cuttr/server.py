@@ -81,6 +81,7 @@ class App:
         ("POST", r"/create", "create_save"),
         ("GET", r"/cart", "cart"),
         ("POST", r"/cart/add", "cart_add"),
+        ("POST", r"/cart/set/(?P<eid>[^/]+)", "cart_set"),
         ("POST", r"/cart/remove/(?P<eid>[^/]+)", "cart_remove"),
         ("POST", r"/cart", "cart_save"),
         ("POST", r"/checkout", "checkout"),
@@ -194,6 +195,12 @@ class App:
                 "total": sum(self.farm.cart().values())}).encode())
         raise Redirect("/inventory")
 
+    def r_cart_set(self, eid, form, **_):
+        qty = self.farm.set_cart_item(eid, int(number(form.get("qty")) or 0))
+        return ("application/json", json.dumps({
+            "id": eid, "item": qty, "total": sum(self.farm.cart().values()),
+            "available": self.farm.remaining(eid)}).encode())
+
     def r_cart_remove(self, eid, form, **_):
         self.farm.remove_from_cart(eid)
         if form.get("ajax"):
@@ -234,7 +241,7 @@ class App:
             g["search"] = " ".join([g["name"]] + [f"{i.source} {i.notes} {i.cut or ''}" for _, i in g["rows"]]).casefold()
             g["total"] = sum(i.total for _, i in g["rows"])
         return self.page("inventory.html", items=items, groups=groups,
-                         cart=self.farm.cart(),
+                         cart=self.farm.cart(), taken=self.farm.taken(),
                          edit=query.get("mode") == "edit", unit=self.farm.config.unit)
 
     def _new_inventory_rows(self, form) -> list[dict]:

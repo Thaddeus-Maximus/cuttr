@@ -77,26 +77,24 @@
 </form>
 <template id="addrow-template">{{ add_row(unit) }}</template>
 {% else %}
-<form method="post" action="/cart/add" id="takeform">
 {% for g in groups %}
 <details class="inv-group" data-search="{{ g.search }}">
   <summary>{{ g.name }} <span class="muted small">{{ g.rows|length }} line{{ '' if g.rows|length == 1 else 's' }} ·
     {{ app.num(g.total) }} {{ unit }}</span></summary>
   <table class="invlist browse">
-    <thead><tr><th>Item</th><th>Size ({{ unit }})</th><th>Qty</th>
-      <th>Add to cart</th><th>Source</th><th>Notes</th></tr></thead>
+    <thead><tr><th>Cart</th><th>Size ({{ unit }})</th><th>Qty</th>
+      <th>Source</th><th>Notes</th></tr></thead>
     <tbody>
     {% for idx, it in g.rows %}
+    {% set in_cart = cart.get(it.id, 0) %}
+    {% set available = it.count - taken.get(it.id, 0) %}
     <tr>
-      <td>{{ it.name }}</td><td>{{ app.num(it.size) }}</td><td>{{ it.count }}</td>
-      <td class="take-cell" data-cart-id="{{ it.id }}">
-        <label class="qty-label">Qty <input inputmode="numeric" name="qty_{{ it.id }}" value="1"></label>
-        <button type="submit" name="id" value="{{ it.id }}">Add to cart</button>
-        <span class="in-cart" data-cart-for="{{ it.id }}" {% if not cart.get(it.id) %}hidden{% endif %}>
-          In cart: <b>{{ cart.get(it.id, 0) }}</b></span>
-        <button type="button" class="danger cart-remove" data-remove="{{ it.id }}"
-          {% if not cart.get(it.id) %}hidden{% endif %}>Remove</button>
+      <td class="cart-cell" data-cart-id="{{ it.id }}" data-available="{{ available }}">
+        <button type="button" class="cart-minus {% if in_cart == 0 %}off{% endif %}" aria-label="remove one">−</button>
+        <input inputmode="numeric" value="{{ in_cart }}" aria-label="quantity in cart">
+        <button type="button" class="cart-plus {% if in_cart >= available %}off{% endif %}" aria-label="add one">+</button>
       </td>
+      <td>{{ app.num(it.size) }}</td><td>{{ it.count }}</td>
       <td>{{ it.source }}{% if it.cut %} / cut {{ it.cut }}{% endif %}</td>
       <td>{{ it.notes }}</td>
     </tr>
@@ -107,7 +105,6 @@
 {% else %}
 <p class="empty">No inventory items yet. Use Edit inventory to add some.</p>
 {% endfor %}
-</form>
 {% endif %}
 {% endblock %}
 {% block scripts %}
@@ -134,37 +131,30 @@
     });
   }
 
-  const take = document.getElementById("takeform");
-  if (take) {
-    take.addEventListener("submit", async (ev) => {
-      ev.preventDefault();
-      const data = new FormData(take, ev.submitter);
-      data.append("ajax", "1");
-      const res = await fetch("/cart/add", {method: "POST", body: new URLSearchParams(data)});
+  document.querySelectorAll(".cart-cell").forEach((cell) => {
+    const input = cell.querySelector("input");
+    const minus = cell.querySelector(".cart-minus");
+    const plus = cell.querySelector(".cart-plus");
+    const available = Number(cell.dataset.available);
+
+    function paint(q) {
+      input.value = q;
+      minus.classList.toggle("off", q <= 0);
+      plus.classList.toggle("off", q >= available);
+    }
+    async function set(q) {
+      const res = await fetch("/cart/set/" + encodeURIComponent(cell.dataset.cartId),
+        {method: "POST", body: new URLSearchParams({qty: String(q)})});
       if (!res.ok) return;
       const j = await res.json();
+      paint(j.item);
       window.updateCartBanner(j.total);
-      const cell = document.querySelector(`[data-cart-id="${j.id}"]`);
-      if (cell) {
-        const tag = cell.querySelector(".in-cart");
-        tag.hidden = false;
-        tag.querySelector("b").textContent = j.item;
-        cell.querySelector(".cart-remove").hidden = false;
-      }
-    });
-    document.querySelectorAll(".cart-remove").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const res = await fetch("/cart/remove/" + encodeURIComponent(btn.dataset.remove),
-          {method: "POST", body: new URLSearchParams({ajax: "1"})});
-        if (!res.ok) return;
-        const j = await res.json();
-        window.updateCartBanner(j.total);
-        const cell = document.querySelector(`[data-cart-id="${btn.dataset.remove}"]`);
-        cell.querySelector(".in-cart").hidden = true;
-        btn.hidden = true;
-      });
-    });
-  }
+    }
+    minus.addEventListener("click", () => set(Number(input.value) - 1));
+    plus.addEventListener("click", () => set(Number(input.value) + 1));
+    input.addEventListener("change", () => set(Number(input.value)));
+    paint(Number(input.value));
+  });
 
   const search = document.getElementById("invsearch");
   const groups = Array.from(document.querySelectorAll(".inv-group"));
