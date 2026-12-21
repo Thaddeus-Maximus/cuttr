@@ -202,6 +202,7 @@ def test_auth_gates_admin_pages(app):
     with pytest.raises(Redirect) as r:
         app.dispatch("GET", "/", {}, Form({}))
     assert r.value.url.startswith("/login")
+    assert "Just browsing" in app.dispatch("GET", "/login", {}, Form({}))
 
     assert "cart-cell" in app.dispatch("GET", "/inventory", {}, Form({}))
     with pytest.raises(Redirect):

@@ -80,6 +80,13 @@ table.inv-add-table input, table.inv-add-table textarea { width: 100%; }
 .auth-card { max-width: 26rem; margin: 2rem auto; }
 .auth-card label { display: block; margin: .8rem 0; font-weight: 650; }
 .auth-card input { display: block; width: 100%; padding: .5rem .6rem; border: 1px solid #aaa; border-radius: 5px; font: inherit; margin-top: .25rem; }
+.browse-btn {
+  display: block; width: 100%; margin-top: 1rem; padding: .9rem 1rem;
+  text-align: center; font-size: 1.15rem; font-weight: 700; text-decoration: none;
+  background: #fff; color: var(--ink); border: 2px solid var(--ink); border-radius: 8px;
+}
+.browse-btn:hover { background: var(--soft); }
+.browse-btn span { margin-left: .3rem; }
 .inv-search-bar { margin: 1rem 0 .5rem; display: flex; gap: .7rem; align-items: center; }
 .inv-search-bar input { flex: 1; max-width: 32rem; padding: .5rem .7rem; font: inherit; border: 1px solid #aaa; border-radius: 6px; }
 details.inv-group { margin: .4rem 0; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
