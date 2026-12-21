@@ -24,6 +24,18 @@
 
 <div class="print-only">{{ sheet_print(s, diagram, unit) }}</div>
 <div class="screen-only">
+{% if attachments %}
+<section class="attachments no-print">
+  <h2>Butcher scans</h2>
+  <ul>{% for a in attachments %}<li><a href="/attachment?name={{ a|q }}">{{ a.split('/')[-1] }}</a></li>{% endfor %}</ul>
+</section>
+{% endif %}
+<form class="panel attachform no-print" method="post" enctype="multipart/form-data"
+  action="/attach/{{ s.id|q }}">
+  <label>Attach a butcher's cut-sheet scan (PDF)
+    <input type="file" name="file" accept="application/pdf" required></label>
+  <button>Attach PDF</button>
+</form>
 {% if warnings %}
 <div class="flash no-print">
   <b>{{ warnings|length }} unknown value{{ '' if warnings|length == 1 else 's' }}</b> —

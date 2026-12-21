@@ -10,10 +10,9 @@
 </head>
 <body{% block body_attrs %}{% endblock %}>
 <header class="top">
-  <a class="brand" href="/">cuttr</a>
+  <a class="brand" href="/inventory">cuttr</a>
   <nav>
-    <a href="/" data-match="/">Cutsheets</a>
-    <a href="/create">New cutsheet</a>
+    <a href="/cutsheets" data-match="/cutsheets">Cutsheets</a>
     <a href="/inventory">Inventory</a>
     <a href="/cart">Cart{% set c = app.cart_count() %}{% if c %} <span class="badge status">{{ c }}</span>{% endif %}</a>
     <a href="/orders">Orders</a>
@@ -30,9 +29,8 @@
   <a class="btn primary" href="/cart#checkout">Checkout</a>
 </div>
 <nav class="tabbar">
-  <a href="/" data-match="/">Sheets</a>
-  <a href="/create" class="add">+ New</a>
-  <a href="/inventory">Inventory</a>
+  <a href="/cutsheets" data-match="/cutsheets">Sheets</a>
+  <a href="/inventory" class="add">Inventory</a>
   <a href="/cart">Cart</a>
   <a href="/lint">Lint{% if n %} <span class="lintcount">{{ n }}</span>{% endif %}</a>
   <a href="{% if is_admin() %}/logout{% else %}/login{% endif %}">{% if is_admin() %}Log out{% else %}Log in{% endif %}</a>

@@ -19,6 +19,7 @@ from jinja2 import Environment, PackageLoader, select_autoescape
 from . import render
 from .api import Cuttr
 from .model import number
+from .paths import under
 from .writes import WriteError
 
 STATIC = Path(__file__).parent / "static"
@@ -83,10 +84,13 @@ class App:
 
     # --- routing -------------------------------------------------------------
     ROUTES = [
+        ("GET", r"/attachment", "attachment"),
+        ("POST", r"/attach/(?P<eid>[^/]+)", "attach"),
         ("GET", r"/login", "login"),
         ("POST", r"/login", "login_post"),
         ("GET", r"/logout", "logout"),
-        ("GET", r"/", "home"),
+        ("GET", r"/", "inventory"),
+        ("GET", r"/cutsheets", "home"),
         ("GET", r"/create", "create"),
         ("POST", r"/create", "create_save"),
         ("GET", r"/cart", "cart"),
@@ -125,7 +129,7 @@ class App:
     ]
 
     ADMIN_ONLY = {
-        "home", "create", "create_save", "lint", "api_next_id",
+        "home", "create", "create_save", "lint", "api_next_id", "attach", "attachment",
         "bulk_delete", "bulk_edit", "bulk_edit_save", "bulk_print", "bulk_pdf",
         "download", "print", "sheet", "sheet_save",
         "delete", "rename", "status", "inventory_save", "inventory_delete",
@@ -165,12 +169,29 @@ class App:
         eid = self.farm.create(form)
         raise Redirect(sheet_url(eid))
 
+    def r_attachment(self, query, **_):
+        name = query.get("name", "")
+        p = under(self.farm.root, name)
+        allowed = under(self.farm.root, self.farm.config.attachment_dir)
+        if allowed not in p.parents or not p.is_file():
+            raise NotFound()
+        return ("application/pdf", p.read_bytes())
+
+    def r_attach(self, eid, **_):
+        files = getattr(self._local, "files", {})
+        if "file" not in files:
+            raise WriteError("no PDF selected")
+        filename, data = files["file"]
+        self.farm.attach_pdf(eid, filename, data)
+        raise Redirect(sheet_url(eid))
+
     def r_sheet(self, eid, **_):
         s = self.farm.sheet(eid)
         if s is None:
             raise NotFound()
         definition = self.farm.definition(s.species)
         return self.page("sheet.html", s=s, definition=definition,
+                         attachments=s.fields.get("attachments") or [],
                          diagram=render.diagram(definition),
                          warnings=[w for w in self.farm.warnings()
                                    if w["path"] == s.path and w["severity"] != "info"],
@@ -431,6 +452,30 @@ class App:
         return self.page("lint.html", groups=groups)
 
 
+def parse_multipart(body: bytes, content_type: str):
+    """Small multipart parser: → (fields, {name: (filename, bytes)})."""
+    m = re.search(r'boundary="?([^";]+)"?', content_type)
+    if not m:
+        raise WriteError("bad upload")
+    boundary = b"--" + m.group(1).encode()
+    fields: dict[str, list[str]] = {}
+    files: dict[str, tuple[str, bytes]] = {}
+    for part in body.split(boundary)[1:]:
+        if part.startswith(b"--"):
+            break
+        head, _, data = part.lstrip(b"\r\n").partition(b"\r\n\r\n")
+        data = data[:-2] if data.endswith(b"\r\n") else data
+        disp = re.search(rb'name="([^"]*)"(?:; filename="([^"]*)")?', head)
+        if not disp:
+            continue
+        name = disp.group(1).decode()
+        if disp.group(2) is not None:
+            files[name] = (disp.group(2).decode("utf-8", "replace"), data)
+        else:
+            fields.setdefault(name, []).append(data.decode("utf-8", "replace"))
+    return Form(fields), files
+
+
 class Form(dict):
     """Single values by key; getlist() for completeness, as in grazr."""
 
@@ -497,7 +542,13 @@ def make_handler(app: App):
                     if n > 8 * 1024 * 1024:
                         return self._send(413, b"too large", "text/plain")
                     body = self.rfile.read(n)
-                    form = Form(parse_qs(body.decode("utf-8"), keep_blank_values=True))
+                    ctype = self.headers.get("Content-Type", "")
+                    files = {}
+                    if ctype.startswith("multipart/form-data"):
+                        form, files = parse_multipart(body, ctype)
+                    else:
+                        form = Form(parse_qs(body.decode("utf-8"), keep_blank_values=True))
+                    app._local.files = files
                 with app.lock:
                     out = app.dispatch(method, path, query, form)
                 if isinstance(out, tuple):

@@ -18,6 +18,10 @@ cuttr server                   # http://127.0.0.1:8715
 |---|---|
 | `cuttr server [--port] [--host] [--root]` | Index, print a summary, run the web UI
 
+`/` opens the inventory (browse mode); cutsheets live at `/cutsheets`, where
+the New cutsheet button lives. Each cutsheet page can attach a PDF scan of the
+butcher's actual cut sheet (`attachments/` in the data root).
+
 ## Login
 
 `admin` / `admin` (overridable with `admin_user` / `admin_password` in

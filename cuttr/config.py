@@ -24,6 +24,7 @@ DEFAULTS = {
     "orders_dir": "orders",
     "admin_user": "admin",
     "admin_password": "admin",
+    "attachment_dir": "attachments",
 }
 
 
@@ -100,6 +101,10 @@ class Config:
     @property
     def admin_password(self) -> str:
         return str(self.raw["admin_password"])
+
+    @property
+    def attachment_dir(self) -> str:
+        return str(self.raw["attachment_dir"])
 
     @property
     def yield_basis(self) -> str:

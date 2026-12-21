@@ -8,7 +8,7 @@ from . import config, frontmatter, inventory as inv_mod, orders as ord_mod, pdf 
 from . import sheets as sheets_mod
 from .index import Index
 from .model import InventoryItem, OrderLine, build, number
-from .writes import WriteError, safe_name, trash
+from .writes import WriteError, safe_name, save_upload, trash
 
 
 class Cuttr:
@@ -259,6 +259,20 @@ class Cuttr:
         if done:
             self.index.refresh(force=True)
         return done
+
+    def attach_pdf(self, eid: str, filename: str, data: bytes) -> str:
+        s = self.sheet(eid)
+        if s is None:
+            raise WriteError(f"no cutsheet for {eid!r}")
+        rel = save_upload(self.root, self.cfg, filename, data)
+        path = self.root / s.path
+        fields, body = frontmatter.read(path)
+        fields.setdefault("attachments", [])
+        if rel not in fields["attachments"]:
+            fields["attachments"].append(rel)
+        frontmatter.write(path, fields, body)
+        self.index.refresh(force=True)
+        return rel
 
     def rename(self, eid: str, new_id: str) -> str:
         new_id = safe_name(new_id)

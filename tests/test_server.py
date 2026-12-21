@@ -6,7 +6,7 @@ import urllib.request
 
 import pytest
 
-from cuttr.server import App, Form, Redirect, make_handler
+from cuttr.server import App, Form, NotFound, Redirect, make_handler
 from cuttr.writes import WriteError
 from http.server import ThreadingHTTPServer
 
@@ -19,7 +19,11 @@ def app(farm):
 
 
 def test_home_and_create_pages(app):
-    assert "Cutsheets" in app.dispatch("GET", "/", {}, Form({}))
+    home = app.dispatch("GET", "/cutsheets", {}, Form({}))
+    assert "Cutsheets" in home and "New cutsheet" in home
+    topbar = app.dispatch("GET", "/inventory", {}, Form({}))
+    assert 'href="/create">New cutsheet' not in topbar
+    assert "cart-cell" in app.dispatch("GET", "/inventory", {}, Form({}))
     page = app.dispatch("GET", "/create", {}, Form({}))
     assert "New cutsheet" in page and "copy_carcass" in page
 
@@ -66,7 +70,7 @@ def test_bulk_actions_and_next_id(app, root):
     assert json.loads(app.dispatch("GET", "/api/next-id", {"species": "hog"}, Form({}))[1])["id"] == "hog-004"
     assert json.loads(app.dispatch("GET", "/api/next-id", {"species": "lamb"}, Form({}))[1])["id"] == "lamb-002"
 
-    page = app.dispatch("GET", "/", {}, Form({}))
+    page = app.dispatch("GET", "/cutsheets", {}, Form({}))
     assert 'name="sheet"' in page and "Delete selected" in page
 
     selection = Form({"sheet": ["hog-001", "hog-003"]})
@@ -209,8 +213,9 @@ def test_inventory_crud_and_from_cut(app, root):
 def test_auth_gates_admin_pages(app):
     app._local.admin = False
     with pytest.raises(Redirect) as r:
-        app.dispatch("GET", "/", {}, Form({}))
+        app.dispatch("GET", "/cutsheets", {}, Form({}))
     assert r.value.url.startswith("/login")
+    assert "cart-cell" in app.dispatch("GET", "/", {}, Form({}))
     assert "Just browsing" in app.dispatch("GET", "/login", {}, Form({}))
 
     assert "cart-cell" in app.dispatch("GET", "/inventory", {}, Form({}))
@@ -308,6 +313,24 @@ def test_status_stages(app, root):
     assert app.warning_count() == 0      # missing weights are info-only
     with pytest.raises(WriteError):
         app.dispatch("POST", "/status/hog-status", {}, Form({"status": ["nope"]}))
+
+
+def test_pdf_attachment(app, root):
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/create", {}, Form({"id": ["hog-scan"], "species": ["hog"]}))
+    app._local.files = {"file": ("butcher scan.pdf", b"%PDF-1.4 test")}
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/attach/hog-scan", {}, Form({}))
+    sheet = app.farm.sheet("hog-scan")
+    assert len(sheet.fields["attachments"]) == 1
+    rel = sheet.fields["attachments"][0]
+    assert (root / rel).is_file()
+    ctype, data = app.dispatch("GET", "/attachment", {"name": rel}, Form({}))
+    assert ctype == "application/pdf" and data.startswith(b"%PDF")
+    with pytest.raises(ValueError):
+        app.dispatch("GET", "/attachment", {"name": "../cuttr.yaml"}, Form({}))
+    with pytest.raises(NotFound):
+        app.dispatch("GET", "/attachment", {"name": "cuttr.yaml"}, Form({}))
 
 
 def test_rename_sheet(app, root):
