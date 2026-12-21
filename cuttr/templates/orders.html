@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Orders{% endblock %}
+{% block main %}
+<div class="titlebar">
+  <h1>Orders</h1><span class="muted">{{ orders|length }} order{{ '' if orders|length == 1 else 's' }}</span>
+  <div class="actions"><a class="btn" href="/inventory">Inventory</a></div>
+</div>
+{% if orders %}
+<table class="invlist browse">
+  <thead><tr><th>Order</th><th>Description</th><th>To</th><th>Date</th><th>Lines</th><th>Items</th></tr></thead>
+  <tbody>
+  {% for o in orders %}
+  <tr>
+    <td><a href="/orders/{{ o.id|q }}">{{ o.id }}</a></td>
+    <td>{{ o.description }}</td><td>{{ o.recipient }}</td><td>{{ o.date }}</td>
+    <td>{{ o.lines|length }}</td><td>{{ o.lines|map(attribute='count')|sum }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="empty">No orders yet.</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}{{ order.id }}{% endblock %}
+{% block main %}
+<div class="titlebar">
+  <h1>{{ order.id }}</h1>
+  <div class="actions"><a class="btn" href="/orders">All orders</a></div>
+</div>
+<dl class="props">
+  <dt>Description</dt><dd>{{ order.description }}</dd>
+  <dt>To</dt><dd>{{ order.recipient }}</dd>
+  <dt>Date</dt><dd>{{ order.date }}</dd>
+</dl>
+<table class="invlist browse">
+  <thead><tr><th>Item</th><th>Size</th><th>Taken</th><th>Total</th><th>Source</th></tr></thead>
+  <tbody>
+  {% for l in order.lines %}
+  <tr>
+    <td>{{ l.name }}</td><td>{{ app.num(l.size) }} {{ l.unit }}</td>
+    <td>{{ l.count }}</td><td>{{ app.num((l.size or 0) * l.count) }} {{ l.unit }}</td>
+    <td>{{ l.source }}{% if l.cut %} / cut {{ l.cut }}{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

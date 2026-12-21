@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Cart{% endblock %}
+{% block main %}
+<div class="titlebar">
+  <h1>Cart</h1><span class="muted">{{ lines|length }} item{{ '' if lines|length == 1 else 's' }}</span>
+  <div class="actions"><a class="btn" href="/inventory">Back to inventory</a></div>
+</div>
+{% if lines %}
+<form method="post" action="/cart">
+<table class="invlist browse">
+  <thead><tr><th>Item</th><th>Size ({{ unit }})</th><th>Available</th><th>Taking</th></tr></thead>
+  <tbody>
+  {% for eid, item, qty, available in lines %}
+  <tr>
+    <input type="hidden" name="id" value="{{ eid }}">
+    <td>{{ item.name }}</td><td>{{ app.num(item.size) }}</td><td>{{ available }}</td>
+    <td><input inputmode="numeric" name="qty_{{ eid }}" value="{{ qty }}" aria-label="quantity"></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<div class="row" style="margin:.8rem 0"><button>Update cart</button>
+  <span class="muted small">Set a quantity to 0 to remove it.</span></div>
+</form>
+<form method="post" action="/checkout" class="panel">
+  <h2>Check out</h2>
+  <div class="row">
+    <label>Description <input name="description" placeholder="e.g. butcher order" required></label>
+    <label>To <input name="recipient" placeholder="who it's for" required></label>
+    <label>Date <input name="date" placeholder="optional"></label>
+  </div>
+  <div class="row" style="margin-top:.8rem"><button class="primary">Check out</button></div>
+</form>
+{% else %}
+<p class="empty">Cart is empty. <a href="/inventory">Take something from inventory</a>.</p>
+{% endif %}
+{% endblock %}
