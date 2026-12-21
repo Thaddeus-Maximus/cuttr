@@ -8,13 +8,14 @@
 {% if lines %}
 <form method="post" action="/cart">
 <table class="invlist browse">
-  <thead><tr><th>Item</th><th>Size ({{ unit }})</th><th>Available</th><th>Taking</th></tr></thead>
+  <thead><tr><th>Item</th><th>Size ({{ unit }})</th><th>Available</th><th>Taking</th><th></th></tr></thead>
   <tbody>
   {% for eid, item, qty, available in lines %}
   <tr>
     <input type="hidden" name="id" value="{{ eid }}">
     <td>{{ item.name }}</td><td>{{ app.num(item.size) }}</td><td>{{ available }}</td>
     <td><input inputmode="numeric" name="qty_{{ eid }}" value="{{ qty }}" aria-label="quantity"></td>
+    <td><button class="danger" formaction="/cart/remove/{{ eid|q }}">Remove</button></td>
   </tr>
   {% endfor %}
   </tbody>

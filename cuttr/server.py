@@ -81,6 +81,7 @@ class App:
         ("POST", r"/create", "create_save"),
         ("GET", r"/cart", "cart"),
         ("POST", r"/cart/add", "cart_add"),
+        ("POST", r"/cart/remove/(?P<eid>[^/]+)", "cart_remove"),
         ("POST", r"/cart", "cart_save"),
         ("POST", r"/checkout", "checkout"),
         ("GET", r"/orders/(?P<oid>[^/]+)", "order"),
@@ -187,6 +188,16 @@ class App:
         eid = form.get("id", "")
         count = int(number(form.get(f"qty_{eid}")) or 1)
         self.farm.add_to_cart(eid, count)
+        if form.get("ajax"):
+            return ("application/json", json.dumps({
+                "id": eid, "item": self.farm.cart().get(eid, 0),
+                "total": sum(self.farm.cart().values())}).encode())
+        raise Redirect("/inventory")
+
+    def r_cart_remove(self, eid, form, **_):
+        self.farm.remove_from_cart(eid)
+        if form.get("ajax"):
+            return ("application/json", json.dumps({"total": self.farm.cart_count()}).encode())
         raise Redirect("/cart")
 
     def r_cart_save(self, form, **_):
@@ -222,8 +233,8 @@ class App:
         for g in groups:
             g["search"] = " ".join([g["name"]] + [f"{i.source} {i.notes} {i.cut or ''}" for _, i in g["rows"]]).casefold()
             g["total"] = sum(i.total for _, i in g["rows"])
-        taken = self.farm.taken()
-        return self.page("inventory.html", items=items, groups=groups, taken=taken,
+        return self.page("inventory.html", items=items, groups=groups,
+                         cart=self.farm.cart(),
                          edit=query.get("mode") == "edit", unit=self.farm.config.unit)
 
     def _new_inventory_rows(self, form) -> list[dict]:

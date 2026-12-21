@@ -93,15 +93,16 @@ table.invlist th:nth-child(6) { width: 10%; }
 table.invlist th:nth-child(7) { width: 22%; }
 table.invlist th:nth-child(8) { width: 6%; }
 table.invlist.browse th:nth-child(1) { width: 24%; }
-table.invlist.browse th:nth-child(2) { width: 10%; }
-table.invlist.browse th:nth-child(3) { width: 8%; }
-table.invlist.browse th:nth-child(4) { width: 8%; }
-table.invlist.browse th:nth-child(5) { width: 10%; }
-table.invlist.browse th:nth-child(6) { width: 14%; }
-table.invlist.browse th:nth-child(7) { width: 16%; }
-table.invlist.browse th:nth-child(8) { width: 10%; }
-.take-cell { display: flex; gap: .3rem; align-items: center; }
+table.invlist.browse th:nth-child(2) { width: 9%; }
+table.invlist.browse th:nth-child(3) { width: 7%; }
+table.invlist.browse th:nth-child(4) { width: 32%; }
+table.invlist.browse th:nth-child(5) { width: 16%; }
+table.invlist.browse th:nth-child(6) { width: 12%; }
+.take-cell { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; }
+.qty-label { display: inline-flex; align-items: center; gap: .25rem; font-size: .8rem; font-weight: 650; }
 .take-cell input { width: 4rem !important; }
+.in-cart { font-size: .8rem; background: #eef0ea; border-radius: 1em; padding: .1rem .5rem; }
+button.cart-remove { padding: .2rem .45rem; font-size: .8rem; }
 .props { display: grid; grid-template-columns: 8rem 1fr; gap: .3rem 1rem; margin: 1rem 0; }
 .props dt { font-weight: 650; }
 table.invlist th, table.invlist td { border: 1px solid var(--line); padding: .4rem; vertical-align: top; }
@@ -231,6 +232,16 @@ table.cuts tr.active td { border-bottom-color: #bbb; }
 .lintgroup h2 { font-family: ui-monospace, monospace; font-size: .95rem; }
 
 .tabbar { display: none; }
+.cart-banner {
+  position: fixed; right: 1rem; bottom: 1rem; z-index: 20;
+  display: flex; align-items: center; gap: .8rem;
+  background: var(--ink); color: #fff; padding: .6rem .8rem; border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.25); font-size: .9rem;
+}
+.cart-banner[hidden] { display: none; }
+.cart-banner a { color: #fff; }
+.cart-banner .btn.primary { background: #fff; color: var(--ink); border-color: #fff; padding: .25rem .6rem; }
+@media (max-width: 720px) { .cart-banner { bottom: 4.2rem; right: .5rem; left: .5rem; justify-content: space-between; } }
 @media (max-width: 720px) {
   .top nav { display: none; }
   main { padding-bottom: 4.5rem; }

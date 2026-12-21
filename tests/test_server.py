@@ -82,13 +82,29 @@ def test_bulk_actions_and_next_id(app, root):
 def test_inventory_browse_mode_and_cart_checkout(app, root):
     default = app.dispatch("GET", "/inventory", {}, Form({}))
     assert 'id="takeform"' in default and 'id="invform"' not in default
+    assert ">Taken<" not in default and ">Remaining<" not in default
+    assert 'id="cart-banner"' in default
     edit = app.dispatch("GET", "/inventory", {"mode": "edit"}, Form({}))
     assert 'id="invform"' in edit and "Save all" in edit
 
     eid = app.farm.add_inventory({"name": "Ground Pork", "size": "1", "count": "5"})
+    browse = app.dispatch("GET", "/inventory", {}, Form({}))
+    assert "Add to cart" in browse and ">Taken<" not in browse and ">Remaining<" not in browse
     with pytest.raises(Redirect) as r:
         app.dispatch("POST", "/cart/add", {}, Form({"id": [eid], f"qty_{eid}": ["2"]}))
-    assert r.value.url == "/cart"
+    assert r.value.url == "/inventory"
+    assert app.farm.cart() == {eid: 2}
+
+    ctype, raw = app.dispatch("POST", "/cart/add", {}, Form({
+        "id": [eid], f"qty_{eid}": ["1"], "ajax": ["1"]}))
+    assert ctype == "application/json"
+    assert json.loads(raw)["item"] == 3
+
+    with pytest.raises(Redirect):
+        app.dispatch("POST", f"/cart/remove/{eid}", {}, Form({}))
+    assert app.farm.cart() == {}
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/cart/add", {}, Form({"id": [eid], f"qty_{eid}": ["2"]}))
     assert app.farm.cart() == {eid: 2}
     assert app.farm.inventory()[0].count == 5          # inventory is a permanent record
     assert app.farm.remaining(eid) == 5                # the cart doesn't reduce stock

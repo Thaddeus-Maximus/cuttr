@@ -123,6 +123,11 @@ class Cuttr:
     def set_cart(self, counts: dict[str, int]) -> None:
         ord_mod.set_cart(self.root, self.cfg, counts)
 
+    def remove_from_cart(self, eid: str) -> None:
+        cart = self.cart()
+        cart.pop(eid, None)
+        ord_mod.set_cart(self.root, self.cfg, cart)
+
     def orders(self):
         return ord_mod.orders(self.root, self.cfg)
 

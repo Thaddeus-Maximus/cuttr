@@ -1,6 +1,13 @@
 // A cut number is the link between the drawing and the table. Clicking either
 // side highlights every element carrying that number.
 (() => {
+  window.updateCartBanner = (n) => {
+    const banner = document.getElementById("cart-banner");
+    if (banner) banner.hidden = !n;
+    const count = document.getElementById("cart-banner-count");
+    if (count) count.textContent = n;
+  };
+
   const nodes = () => Array.from(document.querySelectorAll(
     ".cut[data-cut], .cut-name[data-cut], .leader[data-cut], .leader-text[data-cut], "
     + ".box[data-cut], .box-text[data-cut], .region[data-cut], .band[data-cut], "

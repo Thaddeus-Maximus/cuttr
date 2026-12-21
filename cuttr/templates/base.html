@@ -23,6 +23,11 @@
 <main>
 {% block main %}{% endblock %}
 </main>
+<div id="cart-banner" class="cart-banner" {% if not app.cart_count() %}hidden{% endif %}>
+  <span><b id="cart-banner-count">{{ app.cart_count() }}</b> in cart</span>
+  <a href="/cart">View cart</a>
+  <a class="btn primary" href="/cart#checkout">Checkout</a>
+</div>
 <nav class="tabbar">
   <a href="/" data-match="/">Sheets</a>
   <a href="/create" class="add">+ New</a>
