@@ -35,6 +35,9 @@ clears the cart. Remaining = inventory count − quantities in orders.
 Editing/deleting inventory is done in the separate `?mode=edit` view and is a
 correction, not a take.
 
+Admins can download the whole inventory as a standalone HTML or PDF export
+(`/inventory/export/html`, `/inventory/export/pdf`) to share outside the VPN.
+
 `/orders` has checkboxes for bulk PDF (public) and, for admins, bulk edit and
 delete (deleted order files move to `.trash/`). Bulk edit changes descriptions,
 recipients, dates and order lines.

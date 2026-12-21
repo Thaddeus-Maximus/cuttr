@@ -158,6 +158,13 @@ def test_inventory_crud_and_from_cut(app, root):
     merged = [i for i in app.farm.inventory() if i.name == "Ground Pork"]
     assert len(merged) == 1 and merged[0].count == 11
 
+    ctype, html, headers = app.dispatch("GET", "/inventory/export/html", {}, Form({}))
+    assert ctype.startswith("text/html") and "Ground Pork" in html.decode("utf-8")
+    assert 'filename="inventory.html"' in headers["Content-Disposition"]
+    ctype, data, headers = app.dispatch("GET", "/inventory/export/pdf", {}, Form({}))
+    assert ctype == "application/pdf" and data.startswith(b"%PDF")
+    assert 'filename="inventory.pdf"' in headers["Content-Disposition"]
+
     app.farm.add_inventory({"name": "Small roast", "size": ".76", "count": "2"})
     small = next(i for i in app.farm.inventory() if i.name == "Small roast")
     assert small.size == 0.76 and small.total == 1.52
@@ -211,6 +218,8 @@ def test_auth_gates_admin_pages(app):
         app.dispatch("POST", "/create", {}, Form({"id": ["x"], "species": ["hog"]}))
     with pytest.raises(Redirect):
         app.dispatch("POST", "/orders/delete", {}, Form({"order": ["x"]}))
+    with pytest.raises(Redirect):
+        app.dispatch("GET", "/inventory/export/html", {}, Form({}))
     assert "Cart" in app.dispatch("GET", "/cart", {}, Form({}))
 
     bad = app.dispatch("POST", "/login", {}, Form({

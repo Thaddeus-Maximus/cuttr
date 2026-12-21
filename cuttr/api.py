@@ -182,6 +182,9 @@ class Cuttr:
             data["lines"] = lines
         frontmatter.write(path, data, body)
 
+    def inventory_pdf(self) -> bytes:
+        return pdf_mod.inventory_pdf(self.inventory(), self.cfg)
+
     def orders_pdf(self, ids: list[str]) -> bytes:
         selected = [o for o in self.orders() if o.id in ids]
         if not selected:

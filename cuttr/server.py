@@ -101,6 +101,7 @@ class App:
         ("POST", r"/orders/delete", "orders_delete"),
         ("POST", r"/orders/edit", "orders_edit"),
         ("POST", r"/orders/save-all", "orders_save_all"),
+        ("GET", r"/inventory/export/(?P<fmt>html|pdf)", "inventory_export"),
         ("GET", r"/inventory", "inventory"),
         ("POST", r"/inventory", "inventory_add"),
         ("POST", r"/inventory/from-cut", "inventory_from_cut"),
@@ -128,7 +129,7 @@ class App:
         "bulk_delete", "bulk_edit", "bulk_edit_save", "bulk_print", "bulk_pdf",
         "download", "print", "sheet", "sheet_save",
         "delete", "rename", "status", "inventory_save", "inventory_delete",
-        "inventory_from_cut", "inventory_save_all",
+        "inventory_from_cut", "inventory_save_all", "inventory_export",
         "orders_delete", "orders_edit", "orders_save_all",
     }
 
@@ -302,8 +303,7 @@ class App:
             self.farm.update_order(oid, sub)
         raise Redirect("/orders")
 
-    def r_inventory(self, query, **_):
-        items = sorted(self.farm.inventory(), key=lambda i: (i.name.casefold(), i.size or 0))
+    def _inventory_groups(self, items):
         groups, n = [], 0
         for it in items:
             if not groups or groups[-1]["key"] != it.name.casefold():
@@ -313,6 +313,22 @@ class App:
         for g in groups:
             g["search"] = " ".join([g["name"]] + [f"{i.source} {i.notes} {i.cut or ''}" for _, i in g["rows"]]).casefold()
             g["total"] = sum(i.total for _, i in g["rows"])
+        return groups
+
+    def r_inventory_export(self, fmt, **_):
+        items = sorted(self.farm.inventory(), key=lambda i: (i.name.casefold(), i.size or 0))
+        name = "inventory." + fmt
+        if fmt == "pdf":
+            return ("application/pdf", self.farm.inventory_pdf(),
+                    {"Content-Disposition": f'attachment; filename="{name}"'})
+        html = self.page("inventory_export.html", groups=self._inventory_groups(items),
+                         items=items, unit=self.farm.config.unit)
+        return ("text/html; charset=utf-8", html.encode("utf-8"),
+                {"Content-Disposition": f'attachment; filename="{name}"'})
+
+    def r_inventory(self, query, **_):
+        items = sorted(self.farm.inventory(), key=lambda i: (i.name.casefold(), i.size or 0))
+        groups = self._inventory_groups(items)
         return self.page("inventory.html", items=items, groups=groups,
                          cart=self.farm.cart(), taken=self.farm.taken(),
                          edit=query.get("mode") == "edit", unit=self.farm.config.unit)

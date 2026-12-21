@@ -175,6 +175,39 @@ def build(sheet, cfg, definition: dict) -> bytes:
     return buf.getvalue()
 
 
+def inventory_pdf(items, cfg) -> bytes:
+    buf = io.BytesIO()
+    groups: dict[str, list] = {}
+    for item in sorted(items, key=lambda i: (i.name.casefold(), i.size or 0)):
+        groups.setdefault(item.name, []).append(item)
+    story = [Paragraph("<b>Inventory</b>",
+                       ParagraphStyle("title", fontName="Helvetica-Bold", fontSize=16, leading=20)),
+             Spacer(1, 8)]
+    for name, rows in groups.items():
+        total = sum(i.total for i in rows)
+        story.append(Paragraph(f"<b>{escape(name)}</b> — {fmt_num(total)} {cfg.unit}",
+                               ParagraphStyle("group", fontName="Helvetica-Bold", fontSize=10, leading=13)))
+        story.append(Spacer(1, 3))
+        data = [[Paragraph(cell_text(h), _HEAD) for h in
+                 ("Size", "Qty", "Total", "Source", "Notes")]]
+        for i in rows:
+            data.append([Paragraph(cell_text(v), _CELL) for v in (
+                f"{fmt_num(i.size)} {i.unit}", str(i.count),
+                f"{fmt_num(i.total)} {i.unit}", i.source, i.notes)])
+        t = Table(data, colWidths=[70, 40, 70, 120, 190], repeatRows=1, hAlign="LEFT")
+        t.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#222222")),
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#888888")),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 3), ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+            ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+        ]))
+        story.append(KeepTogether(t))
+        story.append(Spacer(1, 10))
+    _doc(buf, "Inventory").build(story)
+    return buf.getvalue()
+
+
 def orders_pdf(orders, cfg) -> bytes:
     buf = io.BytesIO()
     story = []

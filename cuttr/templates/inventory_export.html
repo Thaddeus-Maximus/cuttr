@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inventory</title>
+<style>
+@page { size: auto; margin: 0.5in; }
+body { font: 11px/1.45 Arial, sans-serif; color: #222; margin: 0; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+.summary { color: #666; margin: 0 0 16px; }
+section { margin: 0 0 14px; break-inside: avoid; page-break-inside: avoid; }
+h2 { font-size: 13px; margin: 0 0 4px; border-bottom: 1px solid #999; padding-bottom: 3px; }
+h2 span { color: #666; font-weight: normal; font-size: 11px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { border: 1px solid #bbb; padding: 4px 6px; text-align: left; vertical-align: top; }
+th { background: #eee; font-size: 10px; text-transform: uppercase; }
+td.num, th.num { text-align: right; }
+.muted { color: #666; }
+</style>
+</head>
+<body>
+<h1>Inventory</h1>
+<p class="summary">{{ items|length }} items · {{ items|map(attribute='total')|sum|round(2) }} {{ unit }} total</p>
+{% for g in groups %}
+<section>
+  <h2>{{ g.name }} <span>{{ g.rows|length }} lines · {{ g.total|round(2) }} {{ unit }}</span></h2>
+  <table>
+    <thead><tr><th>Line</th><th class="num">Size ({{ unit }})</th><th class="num">Qty</th>
+      <th class="num">Total ({{ unit }})</th><th>Source</th><th>Notes</th></tr></thead>
+    <tbody>
+    {% for idx, it in g.rows %}
+    <tr>
+      <td>{{ idx + 1 }}</td>
+      <td class="num">{{ it.size }}</td><td class="num">{{ it.count }}</td>
+      <td class="num">{{ it.total|round(2) }}</td>
+      <td>{{ it.source }}{% if it.cut %} / cut {{ it.cut }}{% endif %}</td>
+      <td>{{ it.notes }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endfor %}
+</body>
+</html>

@@ -19,7 +19,9 @@
   <div class="actions">
     {% if edit %}<a class="btn" href="/inventory">Done editing</a>
     {% else %}<a class="btn" href="/inventory?mode=edit">Edit inventory</a>
-      <a class="btn primary" href="/cart">Cart ({{ app.cart_count() }})</a>{% endif %}
+      <a class="btn primary" href="/cart">Cart ({{ app.cart_count() }})</a>
+      {% if is_admin() %}<a class="btn" href="/inventory/export/html">HTML export</a>
+        <a class="btn" href="/inventory/export/pdf">PDF export</a>{% endif %}{% endif %}
   </div>
 </div>
 
