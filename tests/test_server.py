@@ -209,6 +209,8 @@ def test_auth_gates_admin_pages(app):
         app.dispatch("GET", "/inventory", {"mode": "edit"}, Form({}))
     with pytest.raises(Redirect):
         app.dispatch("POST", "/create", {}, Form({"id": ["x"], "species": ["hog"]}))
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/orders/delete", {}, Form({"order": ["x"]}))
     assert "Cart" in app.dispatch("GET", "/cart", {}, Form({}))
 
     bad = app.dispatch("POST", "/login", {}, Form({
@@ -224,6 +226,39 @@ def test_auth_gates_admin_pages(app):
     with pytest.raises(Redirect):
         app.dispatch("GET", "/logout", {}, Form({}))
     assert not app.is_admin()
+
+
+def test_order_bulk_actions(app, root):
+    eid = app.farm.add_inventory({"name": "Ground Pork", "size": "1", "count": "5"})
+    app.farm.add_to_cart(eid, 2)
+    with pytest.raises(Redirect) as r:
+        app.dispatch("POST", "/checkout", {}, Form({
+            "description": ["Butcher order"], "recipient": ["Neighbour"], "date": [""]}))
+    oid = r.value.url.rsplit("/", 1)[-1]
+    selection = Form({"order": [oid]})
+
+    page = app.dispatch("GET", "/orders", {}, Form({}))
+    assert 'name="order"' in page and "PDF selected" in page and "Delete selected" in page
+
+    ctype, data, headers = app.dispatch("POST", "/orders/pdf", {}, selection)
+    assert ctype == "application/pdf" and data.startswith(b"%PDF")
+
+    edit = app.dispatch("POST", "/orders/edit", {}, selection)
+    assert f'name="{oid}_description"' in edit and f'name="{oid}_c0_name"' in edit
+
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/orders/save-all", {}, Form({
+            "order": [oid], f"{oid}_description": ["Edited order"],
+            f"{oid}_recipient": ["Someone"], f"{oid}_date": ["DEC"],
+            f"{oid}_c0_id": [eid], f"{oid}_c0_name": ["Ground Pork"],
+            f"{oid}_c0_size": ["1"], f"{oid}_c0_count": ["2"],
+            f"{oid}_c0_source": [""], f"{oid}_c0_cut": [""]}))
+    assert any(o.description == "Edited order" for o in app.farm.orders())
+
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/orders/delete", {}, selection)
+    assert not (root / "orders" / f"{oid}.md").exists()
+    assert list((root / ".trash").glob(f"*{oid}*.md"))
 
 
 def test_hidden_number_columns_and_bulk_edit(app, root):

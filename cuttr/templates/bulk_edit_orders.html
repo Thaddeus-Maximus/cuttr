@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Edit orders{% endblock %}
+{% block main %}
+<div class="titlebar">
+  <h1>Edit {{ orders|length }} order{{ '' if orders|length == 1 else 's' }}</h1>
+  <div class="actions"><button class="primary" form="orderedit">Save all</button>
+    <a class="btn" href="/orders">Cancel</a></div>
+</div>
+<form id="orderedit" method="post" action="/orders/save-all">
+{% for o in orders %}
+<input type="hidden" name="order" value="{{ o.id }}">
+<section class="edit-card">
+  <h2>{{ o.id }}</h2>
+  <div class="row">
+    <label>Description <input name="{{ o.id }}_description" value="{{ o.description }}"></label>
+    <label>To <input name="{{ o.id }}_recipient" value="{{ o.recipient }}"></label>
+    <label>Date <input name="{{ o.id }}_date" value="{{ o.date }}"></label>
+  </div>
+  <table class="inv-add-table">
+    <thead><tr><th>Item</th><th>Size</th><th>Taken</th><th>Source</th><th>Cut #</th></tr></thead>
+    <tbody>
+    {% for l in o.lines %}
+    <tr>
+      <input type="hidden" name="{{ o.id }}_c{{ loop.index0 }}_id" value="{{ l.id }}">
+      <td><input name="{{ o.id }}_c{{ loop.index0 }}_name" value="{{ l.name }}"></td>
+      <td><input name="{{ o.id }}_c{{ loop.index0 }}_size" value="{{ app.num(l.size) }}"></td>
+      <td><input inputmode="numeric" name="{{ o.id }}_c{{ loop.index0 }}_count" value="{{ l.count }}"></td>
+      <td><input name="{{ o.id }}_c{{ loop.index0 }}_source" value="{{ l.source }}"></td>
+      <td><input inputmode="numeric" name="{{ o.id }}_c{{ loop.index0 }}_cut" value="{{ app.num(l.cut) }}"></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endfor %}
+</form>
+{% endblock %}

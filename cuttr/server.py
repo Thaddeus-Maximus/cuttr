@@ -97,6 +97,10 @@ class App:
         ("POST", r"/checkout", "checkout"),
         ("GET", r"/orders/(?P<oid>[^/]+)", "order"),
         ("GET", r"/orders", "orders"),
+        ("POST", r"/orders/pdf", "orders_pdf"),
+        ("POST", r"/orders/delete", "orders_delete"),
+        ("POST", r"/orders/edit", "orders_edit"),
+        ("POST", r"/orders/save-all", "orders_save_all"),
         ("GET", r"/inventory", "inventory"),
         ("POST", r"/inventory", "inventory_add"),
         ("POST", r"/inventory/from-cut", "inventory_from_cut"),
@@ -125,6 +129,7 @@ class App:
         "download", "print", "sheet", "sheet_save",
         "delete", "rename", "status", "inventory_save", "inventory_delete",
         "inventory_from_cut", "inventory_save_all",
+        "orders_delete", "orders_edit", "orders_save_all",
     }
 
     def is_admin(self) -> bool:
@@ -274,6 +279,28 @@ class App:
         self._local.admin = False
         raise Redirect("/login", headers={
             "Set-Cookie": "cuttr_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"})
+
+    def r_orders_pdf(self, form, **_):
+        data = self.farm.orders_pdf(form.getlist("order"))
+        return ("application/pdf", data,
+                {"Content-Disposition": 'attachment; filename="orders.pdf"'})
+
+    def r_orders_delete(self, form, **_):
+        self.farm.bulk_delete_orders(form.getlist("order"))
+        raise Redirect("/orders")
+
+    def r_orders_edit(self, form, **_):
+        orders = [o for o in self.farm.orders() if o.id in form.getlist("order")]
+        if not orders:
+            raise WriteError("no orders selected")
+        return self.page("bulk_edit_orders.html", orders=orders)
+
+    def r_orders_save_all(self, form, **_):
+        for oid in form.getlist("order"):
+            sub = {k: v for k, v in form.items() if k.startswith(f"{oid}_")}
+            sub = {k[len(oid) + 1:]: v for k, v in sub.items()}
+            self.farm.update_order(oid, sub)
+        raise Redirect("/orders")
 
     def r_inventory(self, query, **_):
         items = sorted(self.farm.inventory(), key=lambda i: (i.name.casefold(), i.size or 0))

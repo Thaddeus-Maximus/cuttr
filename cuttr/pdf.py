@@ -175,6 +175,38 @@ def build(sheet, cfg, definition: dict) -> bytes:
     return buf.getvalue()
 
 
+def orders_pdf(orders, cfg) -> bytes:
+    buf = io.BytesIO()
+    story = []
+    for i, order in enumerate(orders):
+        if i:
+            story.append(Spacer(1, 14))
+        story.append(Paragraph(
+            f"<b>{order.id}</b> — {escape(order.description or 'Order')}",
+            ParagraphStyle("title", fontName="Helvetica-Bold", fontSize=14, leading=17)))
+        story.append(Paragraph(
+            f"To: {escape(order.recipient or '-')} &nbsp;&nbsp; Date: {escape(order.date or '-')}",
+            ParagraphStyle("w", fontName="Helvetica", fontSize=9)))
+        story.append(Spacer(1, 6))
+        rows = [[Paragraph(cell_text(h), _HEAD)
+                 for h in ("Item", "Size", "Taken", "Total", "Source")]]
+        for line in order.lines:
+            rows.append([Paragraph(cell_text(v), _CELL) for v in (
+                line.name, f"{fmt_num(line.size)} {line.unit}", str(line.count),
+                f"{fmt_num((line.size or 0) * line.count)} {line.unit}", line.source)])
+        t = Table(rows, colWidths=[150, 95, 60, 95, 140], repeatRows=1, hAlign="LEFT")
+        t.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#222222")),
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#888888")),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 3), ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+            ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+        ]))
+        story.append(KeepTogether(t))
+    _doc(buf, "cuttr orders").build(story)
+    return buf.getvalue()
+
+
 def build_many(pairs, cfg) -> bytes:
     """One PDF with every selected cutsheet on its own page(s)."""
     buf = io.BytesIO()

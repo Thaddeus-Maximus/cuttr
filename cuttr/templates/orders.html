@@ -6,11 +6,22 @@
   <div class="actions"><a class="btn" href="/inventory">Inventory</a></div>
 </div>
 {% if orders %}
+<form method="post" class="no-print" id="ordersform">
+<div class="row bulkbar">
+  <label class="row" style="margin:0;font-weight:normal"><input type="checkbox" data-check-all="input[name=order]"> all</label>
+  <button type="submit" formaction="/orders/pdf">PDF selected</button>
+  {% if is_admin() %}
+  <button type="submit" formaction="/orders/edit">Edit selected</button>
+  <button type="submit" class="danger" formaction="/orders/delete"
+    data-confirm="Delete selected orders? They move to .trash.">Delete selected</button>
+  {% endif %}
+</div>
 <table class="invlist browse">
-  <thead><tr><th>Order</th><th>Description</th><th>To</th><th>Date</th><th>Lines</th><th>Items</th></tr></thead>
+  <thead><tr><th class="pick"></th><th>Order</th><th>Description</th><th>To</th><th>Date</th><th>Lines</th><th>Items</th></tr></thead>
   <tbody>
   {% for o in orders %}
   <tr>
+    <td class="pick"><input type="checkbox" name="order" value="{{ o.id }}"></td>
     <td><a href="/orders/{{ o.id|q }}">{{ o.id }}</a></td>
     <td>{{ o.description }}</td><td>{{ o.recipient }}</td><td>{{ o.date }}</td>
     <td>{{ o.lines|length }}</td><td>{{ o.lines|map(attribute='count')|sum }}</td>
@@ -18,5 +29,13 @@
   {% endfor %}
   </tbody>
 </table>
+</form>
+<script>
+document.querySelectorAll("[data-check-all]").forEach((all) => {
+  all.addEventListener("change", () => {
+    document.querySelectorAll(all.dataset.checkAll).forEach((box) => { box.checked = all.checked; });
+  });
+});
+</script>
 {% else %}<p class="empty">No orders yet.</p>{% endif %}
 {% endblock %}

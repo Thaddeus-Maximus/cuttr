@@ -142,6 +142,52 @@ class Cuttr:
     def orders(self):
         return ord_mod.orders(self.root, self.cfg)
 
+    def delete_order(self, oid: str) -> None:
+        order = next((o for o in self.orders() if o.id == oid), None)
+        if order is None:
+            raise WriteError(f"no order {oid!r}")
+        trash(self.root, f"{self.cfg.orders_dir}/{oid}.md")
+
+    def bulk_delete_orders(self, ids: list[str]) -> int:
+        done = 0
+        for oid in ids:
+            if any(o.id == oid for o in self.orders()):
+                self.delete_order(oid)
+                done += 1
+        return done
+
+    def update_order(self, oid: str, values: dict) -> None:
+        from . import frontmatter
+        path = self.root / self.cfg.orders_dir / f"{oid}.md"
+        if not path.is_file():
+            raise WriteError(f"no order {oid!r}")
+        data, body = frontmatter.read(path)
+        for k in ("description", "recipient", "date"):
+            if k in values:
+                data[k] = values[k]
+        lines = []
+        i = 0
+        while f"c{i}_name" in values or f"c{i}_count" in values:
+            lines.append({
+                "id": values.get(f"c{i}_id", ""),
+                "name": values.get(f"c{i}_name", ""),
+                "size": number(values.get(f"c{i}_size")),
+                "count": int(number(values.get(f"c{i}_count")) or 0),
+                "unit": values.get(f"c{i}_unit") or self.cfg.unit,
+                "source": values.get(f"c{i}_source", ""),
+                "cut": int(c) if (c := number(values.get(f"c{i}_cut"))) is not None else None,
+            })
+            i += 1
+        if lines:
+            data["lines"] = lines
+        frontmatter.write(path, data, body)
+
+    def orders_pdf(self, ids: list[str]) -> bytes:
+        selected = [o for o in self.orders() if o.id in ids]
+        if not selected:
+            raise WriteError("no orders selected")
+        return pdf_mod.orders_pdf(selected, self.cfg)
+
     def checkout(self, form) -> str:
         cart = self.cart()
         if not cart:

@@ -27,13 +27,17 @@ held in memory, so they expire when the service restarts.
 
 ## Taking stock (cart + orders)
 
-`/inventory` opens in browse mode: search, nested groups, and a Take button with
-a quantity on each line. Inventory is the permanent record of what was ever had;
-it is never reduced by a take. `/cart` holds the pending takes (`cart.yaml`);
-Checkout records them in `orders/<order-id>.md` with a description and who it's
-for, and clears the cart. Remaining = inventory count − quantities in orders.
+`/inventory` opens in browse mode: search, nested groups and a cart stepper on
+each line. Inventory is the permanent record of what was ever had; it is never
+reduced by a take. `/cart` holds the pending takes (`cart.yaml`); Checkout
+records them in `orders/<order-id>.md` with a description and who it's for, and
+clears the cart. Remaining = inventory count − quantities in orders.
 Editing/deleting inventory is done in the separate `?mode=edit` view and is a
 correction, not a take.
+
+`/orders` has checkboxes for bulk PDF (public) and, for admins, bulk edit and
+delete (deleted order files move to `.trash/`). Bulk edit changes descriptions,
+recipients, dates and order lines.
 
 ## Inventory
 
