@@ -22,6 +22,17 @@ cuttr server                   # http://127.0.0.1:8715
 the New cutsheet button lives. Each cutsheet page can attach a PDF scan of the
 butcher's actual cut sheet (`attachments/` in the data root).
 
+## Pricing
+
+`/prices` (admin) shows the parsed rules and lets you edit the raw
+`pricing.yaml`. Rules match item names case-insensitively in priority order;
+`pork & sausage` catches both "Pork Italian Sausage" and "Pork Chorizo
+Sausage". `|` is OR, `regex:` is an escape hatch, and `*` is the catch-all.
+Prices use `Decimal`, with `basis: lb | pack | each`. Resolved prices show on
+inventory lines, the cart (with line values and checkout total), orders and the
+HTML/PDF exports. Checkout snapshots unit price, rule and line total into the
+order so later rule changes don't alter old orders.
+
 ## Login
 
 `admin` / `admin` (overridable with `admin_user` / `admin_password` in

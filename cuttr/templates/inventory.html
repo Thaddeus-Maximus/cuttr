@@ -95,7 +95,8 @@
           <button type="button" class="cart-plus {% if in_cart >= available %}off{% endif %}" aria-label="add one">+</button>
         </div>
       </td>
-      <td class="item-detail"><span class="muted">{{ it.count }}×</span> {{ app.num(it.size) }}{{ unit }}</td>
+      <td class="item-detail"><span class="muted">{{ it.count }}×</span> {{ app.num(it.size) }}{{ unit }}
+        {% if prices[it.id].unit > 0 %}<span class="muted">· {{ prices[it.id].label }}</span>{% endif %}</td>
       <td>{{ it.source }}{% if it.cut %} / cut {{ it.cut }}{% endif %}</td>
       <td>{{ it.notes }}</td>
     </tr>

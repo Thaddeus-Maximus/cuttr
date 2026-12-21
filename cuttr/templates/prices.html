@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Pricing{% endblock %}
+{% block main %}
+<div class="titlebar">
+  <h1>Pricing</h1>
+  <div class="actions"><a class="btn" href="/inventory">Inventory</a></div>
+</div>
+<p class="muted small">Rules are matched case-insensitively, in priority order. The first match wins; your own `pricing.yaml` overrides the shipped defaults.</p>
+
+<h2>Rules</h2>
+<table class="invlist browse">
+  <tbody>
+  {% for r in rules %}
+  <tr>
+    <td class="rulename">{{ r.id }}</td>
+    <td><code>{{ r.match }}</code></td>
+    <td>${{ r.price }}</td>
+    <td>{{ r.basis }}</td>
+    <td class="num">{{ r.priority }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<form method="get" action="/api/price-test" class="panel price-test" id="pricetest">
+  <label>Test a name <input name="q" value="{{ sample }}" placeholder="pork chorizo sausage"></label>
+  <button type="submit">Match</button>
+  <span id="priceresult" class="muted"></span>
+</form>
+
+<h2>Edit pricing.yaml</h2>
+{% if error %}<div class="flash">{{ error }}</div>{% endif %}
+<form method="post" action="/prices/save" class="panel">
+  <textarea name="text" rows="18" class="yaml-editor" spellcheck="false">{{ text }}</textarea>
+  <div class="row" style="margin-top:.7rem"><button class="primary">Save rules</button>
+    <span class="muted small">Invalid YAML or rules are rejected before anything is written.</span></div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById("pricetest").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const q = new FormData(ev.target).get("q");
+  const res = await fetch("/api/price-test?q=" + encodeURIComponent(q));
+  const j = await res.json();
+  document.getElementById("priceresult").textContent =
+    j.rule ? `${j.label} (${j.rule}) · total ${j.total}` : "no match";
+});
+</script>
+{% endblock %}

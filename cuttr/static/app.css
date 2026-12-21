@@ -80,6 +80,11 @@ table.inv-add-table input, table.inv-add-table textarea { width: 100%; }
 .attachments ul { margin: .3rem 0 0; padding-left: 1.2rem; }
 .attachform { margin: 0 0 1rem; }
 .attachform label { display: block; font-weight: 650; margin-bottom: .4rem; }
+.yaml-editor { width: 100%; font: 13px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; padding: .7rem; border: 1px solid #aaa; border-radius: 5px; }
+.price-test { margin: 1rem 0; }
+.price-test label { font-weight: 650; }
+.price-test input { padding: .4rem .5rem; border: 1px solid #aaa; border-radius: 5px; font: inherit; }
+.rulename { font-weight: 650; }
 .auth-card { max-width: 26rem; margin: 2rem auto; }
 .auth-card label { display: block; margin: .8rem 0; font-weight: 650; }
 .auth-card input { display: block; width: 100%; padding: .5rem .6rem; border: 1px solid #aaa; border-radius: 5px; font: inherit; margin-top: .25rem; }

@@ -93,7 +93,7 @@ def test_inventory_browse_mode_and_cart_checkout(app, root):
     edit = app.dispatch("GET", "/inventory", {"mode": "edit"}, Form({}))
     assert 'id="invform"' in edit and "Save all" in edit
 
-    eid = app.farm.add_inventory({"name": "Ground Pork", "size": "1", "count": "5"})
+    eid = app.farm.add_inventory({"name": "Pork Sausage", "size": "1", "count": "5"})
     browse = app.dispatch("GET", "/inventory", {}, Form({}))
     assert "cart-cell" in browse and "cart-minus" in browse and "cart-plus" in browse
     assert "5\u00d7</span> 1lb" in browse
@@ -130,7 +130,8 @@ def test_inventory_browse_mode_and_cart_checkout(app, root):
     assert app.farm.remaining(eid) == 5                # the cart doesn't reduce stock
 
     cart = app.dispatch("GET", "/cart", {}, Form({}))
-    assert "Ground Pork" in cart and "cart-cell" in cart and "cart-remove" in cart
+    assert "Pork Sausage" in cart and "cart-cell" in cart and "cart-remove" in cart
+    assert "$6.50/lb" in cart
     assert 'value="2"' in cart
 
     with pytest.raises(WriteError):
@@ -146,7 +147,9 @@ def test_inventory_browse_mode_and_cart_checkout(app, root):
 
     assert oid in app.dispatch("GET", "/orders", {}, Form({}))
     detail = app.dispatch("GET", f"/orders/{oid}", {}, Form({}))
-    assert "Butcher order" in detail and "Neighbour" in detail and "Ground Pork" in detail
+    assert "Butcher order" in detail and "Neighbour" in detail and "Pork Sausage" in detail
+    line = app.farm.orders()[0].lines[0]
+    assert line.unit_price == 6.5 and line.price_rule == "pork-sausage"
 
 
 def test_inventory_crud_and_from_cut(app, root):
@@ -250,7 +253,7 @@ def test_auth_gates_admin_pages(app):
 
 
 def test_order_bulk_actions(app, root):
-    eid = app.farm.add_inventory({"name": "Ground Pork", "size": "1", "count": "5"})
+    eid = app.farm.add_inventory({"name": "Pork Sausage", "size": "1", "count": "5"})
     app.farm.add_to_cart(eid, 2)
     with pytest.raises(Redirect) as r:
         app.dispatch("POST", "/checkout", {}, Form({
@@ -318,6 +321,28 @@ def test_status_stages(app, root):
     assert app.warning_count() == 0      # missing weights are info-only
     with pytest.raises(WriteError):
         app.dispatch("POST", "/status/hog-status", {}, Form({"status": ["nope"]}))
+
+
+def test_pricing_ui(app, root):
+    page = app.dispatch("GET", "/prices", {}, Form({}))
+    assert "pricing.yaml" in page and "pork-sausage" in page and "name=\"text\"" in page
+
+    ctype, raw = app.dispatch("GET", "/api/price-test", {"q": "Pork Chorizo Sausage"}, Form({}))
+    assert ctype == "application/json"
+    assert json.loads(raw)["rule"] == "pork-sausage"
+
+    good = "rules:\n  - id: x\n    match: '*'\n    price: 1\n"
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/prices/save", {}, Form({"text": [good]}))
+    assert "price: 1" in (root / "pricing.yaml").read_text(encoding="utf-8")
+
+    bad = "rules:\n  - id: x\n    match: 'regex:['\n    price: 1\n"
+    result = app.dispatch("POST", "/prices/save", {}, Form({"text": [bad]}))
+    assert "bad regex" in result
+
+    app._local.admin = False
+    with pytest.raises(Redirect):
+        app.dispatch("GET", "/prices", {}, Form({}))
 
 
 def test_pdf_attachment(app, root):

@@ -9,6 +9,7 @@ import secrets
 import threading
 import traceback
 from datetime import datetime
+from decimal import Decimal
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -20,6 +21,7 @@ from . import render
 from .api import Cuttr
 from .model import number
 from .paths import under
+from .pricing import PricingError
 from .writes import WriteError
 
 STATIC = Path(__file__).parent / "static"
@@ -112,6 +114,9 @@ class App:
         ("POST", r"/inventory/save-all", "inventory_save_all"),
         ("POST", r"/inventory/(?P<eid>[^/]+)/delete", "inventory_delete"),
         ("POST", r"/inventory/(?P<eid>[^/]+)", "inventory_save"),
+        ("GET", r"/prices", "prices"),
+        ("POST", r"/prices/save", "prices_save"),
+        ("GET", r"/api/price-test", "prices_test"),
         ("GET", r"/lint", "lint"),
         ("GET", r"/api/next-id", "api_next_id"),
         ("POST", r"/bulk/delete", "bulk_delete"),
@@ -130,6 +135,7 @@ class App:
 
     ADMIN_ONLY = {
         "home", "create", "create_save", "lint", "api_next_id", "attach", "attachment",
+        "prices", "prices_save", "prices_test",
         "bulk_delete", "bulk_edit", "bulk_edit_save", "bulk_print", "bulk_pdf",
         "download", "print", "sheet", "sheet_save",
         "delete", "rename", "status", "inventory_save", "inventory_delete",
@@ -235,7 +241,18 @@ class App:
                 for eid, n in cart.items() if eid in by_id]
 
     def r_cart(self, **_):
-        return self.page("cart.html", lines=self._cart_lines(), unit=self.farm.config.unit)
+        lines = self._cart_lines()
+        prices = {eid: self.farm.price_for(item) for eid, item, _, _ in lines}
+        total = Decimal(0)
+        line_values = {}
+        for eid, item, qty, _ in lines:
+            p = prices[eid]
+            q = (Decimal(str(item.size or 0)) * qty) if p.basis == "lb" else Decimal(qty)
+            line_values[eid] = p.money(p.unit * q)
+            total += p.unit * q
+        return self.page("cart.html", lines=lines, prices=prices,
+                         line_values=line_values, cart_total=f"${total:,.2f}",
+                         unit=self.farm.config.unit)
 
     def r_cart_add(self, form, **_):
         eid = form.get("id", "")
@@ -273,7 +290,9 @@ class App:
         raise Redirect(f"/orders/{oid}")
 
     def r_orders(self, **_):
-        return self.page("orders.html", orders=self.farm.orders())
+        orders = self.farm.orders()
+        totals = {o.id: f"${sum(l.line_total or 0 for l in o.lines):,.2f}" for o in orders}
+        return self.page("orders.html", orders=orders, totals=totals)
 
     def r_order(self, oid, **_):
         order = next((o for o in self.farm.orders() if o.id == oid), None)
@@ -336,6 +355,28 @@ class App:
             g["total"] = sum(i.total for _, i in g["rows"])
         return groups
 
+    def r_prices(self, query, **_):
+        return self.page("prices.html", text=self.farm.pricing.text,
+                         rules=self.farm.pricing.rules, error="",
+                         sample=query.get("q", ""))
+
+    def r_prices_save(self, form, **_):
+        text = form.get("text", "")
+        try:
+            self.farm.save_pricing(text)
+        except PricingError as exc:
+            return self.page("prices.html", text=text, rules=self.farm.pricing.rules,
+                             error=str(exc), sample="")
+        raise Redirect("/prices")
+
+    def r_prices_test(self, query, **_):
+        name = query.get("q", "")
+        item = type("Item", (), {"name": name, "size": 1.0, "count": 1})()
+        price = self.farm.price_for(item)
+        return ("application/json", json.dumps({
+            "rule": price.rule_id, "label": price.label,
+            "total": price.total_label}).encode())
+
     def r_inventory_export(self, fmt, **_):
         items = sorted(self.farm.inventory(), key=lambda i: (i.name.casefold(), i.size or 0))
         name = "inventory." + fmt
@@ -343,7 +384,8 @@ class App:
             return ("application/pdf", self.farm.inventory_pdf(),
                     {"Content-Disposition": f'attachment; filename="{name}"'})
         html = self.page("inventory_export.html", groups=self._inventory_groups(items),
-                         items=items, unit=self.farm.config.unit)
+                         items=items, prices={i.id: self.farm.price_for(i) for i in items},
+                         unit=self.farm.config.unit)
         return ("text/html; charset=utf-8", html.encode("utf-8"),
                 {"Content-Disposition": f'attachment; filename="{name}"'})
 
@@ -351,6 +393,7 @@ class App:
         items = sorted(self.farm.inventory(), key=lambda i: (i.name.casefold(), i.size or 0))
         groups = self._inventory_groups(items)
         return self.page("inventory.html", items=items, groups=groups,
+                         prices={i.id: self.farm.price_for(i) for i in items},
                          cart=self.farm.cart(), taken=self.farm.taken(),
                          edit=query.get("mode") == "edit", unit=self.farm.config.unit)
 

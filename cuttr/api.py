@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import config, frontmatter, inventory as inv_mod, orders as ord_mod, pdf as pdf_mod
+from . import config, frontmatter, inventory as inv_mod, orders as ord_mod, pdf as pdf_mod, pricing as pricing_mod
 from . import sheets as sheets_mod
 from .index import Index
 from .model import InventoryItem, OrderLine, build, number
@@ -16,6 +16,7 @@ class Cuttr:
         self.root = root
         self.cfg = config.load(root)
         self.index = Index(root, self.cfg)
+        self.pricing = pricing_mod.Pricing(root, self.cfg)
 
     @property
     def db(self):
@@ -79,6 +80,12 @@ class Cuttr:
             raise WriteError(f"no cutsheet for {eid!r}")
         sheets_mod.save(self.root, self.cfg, s, form)
         self.index.refresh(force=True)
+
+    def price_for(self, item):
+        return self.pricing.resolve(item)
+
+    def save_pricing(self, text: str) -> None:
+        self.pricing.save(text)
 
     def inventory(self) -> list[InventoryItem]:
         out = []
@@ -162,9 +169,11 @@ class Cuttr:
         for k in ("description", "recipient", "date"):
             if k in values:
                 data[k] = values[k]
+        existing = data.get("lines") or []
         lines = []
         i = 0
         while f"c{i}_name" in values or f"c{i}_count" in values:
+            old = existing[i] if i < len(existing) else {}
             lines.append({
                 "id": values.get(f"c{i}_id", ""),
                 "name": values.get(f"c{i}_name", ""),
@@ -173,6 +182,10 @@ class Cuttr:
                 "unit": values.get(f"c{i}_unit") or self.cfg.unit,
                 "source": values.get(f"c{i}_source", ""),
                 "cut": int(c) if (c := number(values.get(f"c{i}_cut"))) is not None else None,
+                "unit_price": old.get("unit_price"),
+                "basis": old.get("basis") or "",
+                "line_total": old.get("line_total"),
+                "price_rule": old.get("price_rule") or "",
             })
             i += 1
         if lines:
@@ -180,7 +193,7 @@ class Cuttr:
         frontmatter.write(path, data, body)
 
     def inventory_pdf(self) -> bytes:
-        return pdf_mod.inventory_pdf(self.inventory(), self.cfg)
+        return pdf_mod.inventory_pdf(self.inventory(), self.cfg, self.pricing)
 
     def orders_pdf(self, ids: list[str]) -> bytes:
         selected = [o for o in self.orders() if o.id in ids]
@@ -202,9 +215,12 @@ class Cuttr:
                 raise WriteError(f"only {self.remaining(eid)} of {item.name} available")
             if count <= 0:
                 continue
+            price = self.price_for(item)
             lines.append(OrderLine(id=eid, name=item.name, size=item.size,
                                    count=int(count), unit=item.unit,
-                                   source=item.source, cut=item.cut))
+                                   source=item.source, cut=item.cut,
+                                   unit_price=float(price.unit), basis=price.basis,
+                                   line_total=float(price.total), price_rule=price.rule_id))
         if not lines:
             raise WriteError("the cart has no items to check out")
         return ord_mod.create_order(self.root, self.cfg, dict(form), lines)

@@ -72,7 +72,9 @@ def orders(root: Path, cfg) -> list[Order]:
             id=str(r.get("id", "")), name=str(r.get("name", "")),
             size=number(r.get("size")), count=int(number(r.get("count")) or 0),
             unit=str(r.get("unit") or "lb"), source=str(r.get("source") or ""),
-            cut=int(c) if (c := number(r.get("cut"))) is not None else None)
+            cut=int(c) if (c := number(r.get("cut"))) is not None else None,
+            unit_price=number(r.get("unit_price")), basis=str(r.get("basis") or ""),
+            line_total=number(r.get("line_total")), price_rule=str(r.get("price_rule") or ""))
             for r in (fields.get("lines") or [])]
         out.append(Order(
             id=str(fields.get("id") or p.stem), description=str(fields.get("description") or ""),
@@ -93,7 +95,8 @@ def create_order(root: Path, cfg, values: dict, lines: list[OrderLine]) -> str:
     data["lines"] = CommentedSeq([
         CommentedMap([("id", l.id), ("name", l.name), ("size", l.size),
                       ("count", l.count), ("unit", l.unit), ("source", l.source),
-                      ("cut", l.cut)]) for l in lines])
+                      ("cut", l.cut), ("unit_price", l.unit_price), ("basis", l.basis),
+                      ("line_total", l.line_total), ("price_rule", l.price_rule)]) for l in lines])
     body = (f"# {oid}\n\n{values.get('description', '')}\n").rstrip() + "\n"
     frontmatter.write(d / (oid + ".md"), data, body)
     set_cart(root, cfg, {})

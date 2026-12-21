@@ -17,7 +17,7 @@
   {% endif %}
 </div>
 <table class="invlist browse">
-  <thead><tr><th class="pick"></th><th>Order</th><th>Description</th><th>To</th><th>Date</th><th>Lines</th><th>Items</th></tr></thead>
+  <thead><tr><th class="pick"></th><th>Order</th><th>Description</th><th>To</th><th>Date</th><th>Lines</th><th>Items</th><th>Total</th></tr></thead>
   <tbody>
   {% for o in orders %}
   <tr>
@@ -25,6 +25,7 @@
     <td><a href="/orders/{{ o.id|q }}">{{ o.id }}</a></td>
     <td>{{ o.description }}</td><td>{{ o.recipient }}</td><td>{{ o.date }}</td>
     <td>{{ o.lines|length }}</td><td>{{ o.lines|map(attribute='count')|sum }}</td>
+    <td>{{ totals[o.id] }}</td>
   </tr>
   {% endfor %}
   </tbody>

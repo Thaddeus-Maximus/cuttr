@@ -175,7 +175,7 @@ def build(sheet, cfg, definition: dict) -> bytes:
     return buf.getvalue()
 
 
-def inventory_pdf(items, cfg) -> bytes:
+def inventory_pdf(items, cfg, pricing=None) -> bytes:
     buf = io.BytesIO()
     groups: dict[str, list] = {}
     for item in sorted(items, key=lambda i: (i.name.casefold(), i.size or 0)):
@@ -189,12 +189,15 @@ def inventory_pdf(items, cfg) -> bytes:
                                ParagraphStyle("group", fontName="Helvetica-Bold", fontSize=10, leading=13)))
         story.append(Spacer(1, 3))
         data = [[Paragraph(cell_text(h), _HEAD) for h in
-                 ("Size", "Qty", "Total", "Source", "Notes")]]
+                 ("Size", "Qty", "Total", "Unit price", "Value", "Source", "Notes")]]
         for i in rows:
+            price = pricing.resolve(i) if pricing else None
             data.append([Paragraph(cell_text(v), _CELL) for v in (
                 f"{fmt_num(i.size)} {i.unit}", str(i.count),
-                f"{fmt_num(i.total)} {i.unit}", i.source, i.notes)])
-        t = Table(data, colWidths=[70, 40, 70, 120, 190], repeatRows=1, hAlign="LEFT")
+                f"{fmt_num(i.total)} {i.unit}",
+                price.label if price else "", price.total_label if price else "",
+                i.source, i.notes)])
+        t = Table(data, colWidths=[55, 30, 55, 60, 60, 100, 130], repeatRows=1, hAlign="LEFT")
         t.setStyle(TableStyle([
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#222222")),
             ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#888888")),

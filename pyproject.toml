@@ -25,7 +25,7 @@ cuttr = "cuttr.cli:main"
 include = ["cuttr*"]
 
 [tool.setuptools.package-data]
-cuttr = ["defaults.yaml", "templates/*", "static/**/*"]
+cuttr = ["defaults.yaml", "pricing-defaults.yaml", "templates/*", "static/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

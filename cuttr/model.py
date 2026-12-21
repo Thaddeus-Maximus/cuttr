@@ -43,6 +43,10 @@ class OrderLine:
     unit: str = "lb"
     source: str = ""
     cut: int | None = None
+    unit_price: float | None = None
+    basis: str = ""
+    line_total: float | None = None
+    price_rule: str = ""
 
 
 @dataclass

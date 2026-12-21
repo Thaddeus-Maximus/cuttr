@@ -1,0 +1,29 @@
+# Pricing rules for inventory items. First match (by priority, then file order)
+# wins. Names are matched case-insensitively.
+#
+# match syntax:
+#   "pork & sausage"     both words anywhere in the name
+#   "pork | lamb"        either word
+#   "pork & sausage | chorizo"  (pork AND sausage) OR chorizo
+#   "regex:^pork\b.*sausage"    escape hatch, case-insensitive regex
+#   "*"                  catch-all
+#
+# basis: lb (price per pound) | pack (price per pack) | each (price per piece)
+rules:
+  - id: pork-sausage
+    match: "pork & sausage"
+    price: 6.50
+    basis: lb
+  - id: pork-shoulder
+    match: "pork & shoulder"
+    price: 5.25
+    basis: lb
+  - id: lamb
+    match: "lamb"
+    price: 9.00
+    basis: lb
+  - id: default
+    match: "*"
+    price: 0
+    basis: lb
+    priority: 999

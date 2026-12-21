@@ -33,13 +33,15 @@ td.num, th.num { text-align: right; }
   <summary>{{ g.name }} <span>{{ g.total|round(2) }} {{ unit }}</span></summary>
   <table>
     <thead><tr><th>Line</th><th class="num">Size ({{ unit }})</th><th class="num">Qty</th>
-      <th class="num">Total ({{ unit }})</th><th>Source</th><th>Notes</th></tr></thead>
+      <th class="num">Total ({{ unit }})</th><th class="num">Unit price</th><th class="num">Value</th>
+      <th>Source</th><th>Notes</th></tr></thead>
     <tbody>
     {% for idx, it in g.rows %}
     <tr>
       <td>{{ idx + 1 }}</td>
       <td class="num">{{ it.size }}</td><td class="num">{{ it.count }}</td>
       <td class="num">{{ it.total|round(2) }}</td>
+      <td class="num">{{ prices[it.id].label }}</td><td class="num">{{ prices[it.id].total_label }}</td>
       <td>{{ it.source }}{% if it.cut %} / cut {{ it.cut }}{% endif %}</td>
       <td>{{ it.notes }}</td>
     </tr>
