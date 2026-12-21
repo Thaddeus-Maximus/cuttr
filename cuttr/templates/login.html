@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block main %}
+<div class="auth-card">
+  <h1>Log in</h1>
+  <p class="muted small">Admin access is needed to edit cutsheets and inventory. Browsing inventory, adding to cart and checking out need no login.</p>
+  {% if error %}<div class="flash">{{ error }}</div>{% endif %}
+  <form method="post" action="/login" class="panel">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label>Username <input name="username" autocomplete="username" required autofocus></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+    <div class="row" style="margin-top:1rem"><button class="primary">Log in</button>
+      <a href="/inventory">Just browsing / checkout</a></div>
+  </form>
+</div>
+{% endblock %}
