@@ -41,7 +41,7 @@ def fmt_num(v) -> str:
 def num_or_text(raw: str):
     """Plain numbers in frontmatter; keep anything else (e.g. '250 lb') as typed."""
     s = str(raw).strip()
-    if re.fullmatch(r"[-+]?\d+(?:\.\d+)?", s):
+    if re.fullmatch(r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)", s):
         v = float(s)
         return int(v) if v.is_integer() else v
     return s

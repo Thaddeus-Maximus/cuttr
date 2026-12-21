@@ -15,6 +15,22 @@ def test_create_blank_sheet(farm, root):
     assert "| Weight (lb) |" not in body   # no weights yet: numeric columns hidden
 
 
+def test_leading_decimal_weights(farm, root):
+    from cuttr.model import number
+    from cuttr.sheets import num_or_text
+    assert number(".76") == 0.76
+    assert num_or_text(".76") == 0.76
+
+    farm.create({"id": "hog-dec", "species": "hog"})
+    farm.save("hog-dec", {"hanging_weight": "175", "c_1_weight": ".76",
+                          "c_2_packages": ".5"})
+    s = farm.sheet("hog-dec")
+    assert s.cuts[0].weight == 0.76
+    assert abs(s.yield_pct(s.cuts[0], farm.config) - 0.76 / 175 * 100) < 1e-9
+    data, _ = frontmatter.read(root / "sheets" / "hog-dec.md")
+    assert data["cuts"][0]["weight"] == 0.76
+
+
 def test_blank_sheet_has_no_prefilled_text(farm, root):
     farm.create({"id": "hog-blank", "species": "hog"})
     s = farm.sheet("hog-blank")

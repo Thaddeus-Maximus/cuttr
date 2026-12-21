@@ -124,5 +124,5 @@ def number(v):
         return None
     if isinstance(v, (int, float)):
         return v
-    m = re.search(r"[-+]?\d+(?:\.\d+)?", str(v))
+    m = re.search(r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)", str(v))
     return float(m.group()) if m else None

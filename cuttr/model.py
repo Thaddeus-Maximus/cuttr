@@ -14,7 +14,7 @@ def number(v) -> float | None:
         return None
     if isinstance(v, (int, float)) and not isinstance(v, bool):
         return float(v)
-    m = re.search(r"[-+]?\d+(?:\.\d+)?", str(v).replace(",", ""))
+    m = re.search(r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)", str(v).replace(",", ""))
     return float(m.group()) if m else None
 
 
