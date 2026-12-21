@@ -93,6 +93,9 @@ class Cuttr:
                 date=str(r.get("date") or ""), notes=str(r.get("notes") or "")))
         return out
 
+    def apply_inventory(self, updates=(), additions=()) -> list[str]:
+        return inv_mod.apply(self.root, self.cfg, updates, additions)
+
     def add_inventory(self, form) -> str:
         return inv_mod.add(self.root, self.cfg, dict(form))
 

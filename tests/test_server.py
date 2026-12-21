@@ -1,4 +1,5 @@
 import json
+import re
 import threading
 import urllib.parse
 import urllib.request
@@ -107,6 +108,7 @@ def test_inventory_crud_and_from_cut(app, root):
                                   "count": "1", "source": "hog-001", "cut": "1", "notes": "roast"})
     item = next(i for i in app.farm.inventory() if i.id == eid)
     assert item.total == 4.2 and item.source == "hog-001"
+    assert re.fullmatch(r"[0-9a-f]{12}", item.id)
     assert "Pork shoulder roast" in (root / "inventory.yaml").read_text(encoding="utf-8")
 
     with pytest.raises(Redirect):
