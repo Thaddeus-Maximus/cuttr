@@ -78,6 +78,38 @@ def test_bulk_actions_and_next_id(app, root):
     assert app.farm.sheet("lamb-001") is not None
 
 
+def test_inventory_crud_and_from_cut(app, root):
+    page = app.dispatch("GET", "/inventory", {}, Form({}))
+    assert "No inventory items yet" in page
+
+    eid = app.farm.add_inventory({"name": "Pork shoulder roast", "size": "4.2",
+                                  "count": "1", "source": "hog-001", "cut": "1", "notes": "roast"})
+    item = app.farm.inventory()[0]
+    assert item.id == eid and item.total == 4.2 and item.source == "hog-001"
+    assert "Pork shoulder roast" in (root / "inventory.yaml").read_text(encoding="utf-8")
+
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/inventory/save-all", {}, Form({
+            "item": [eid], "i0_name": ["Pork shoulder roast"], "i0_size": ["2.0"],
+            "i0_count": ["3"], "i0_source": ["hog-001"], "i0_cut": ["1"],
+            "i0_date": [""], "i0_notes": ["roast"]}))
+    assert app.farm.inventory()[0].total == 6
+
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/create", {}, Form({"id": ["hog-cut"], "species": ["hog"]}))
+    app.farm.save("hog-cut", {"hanging_weight": "120", "c_1_weight": "12", "c_1_packages": "2"})
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/inventory/from-cut", {},
+                     Form({"sheet": ["hog-cut"], "add_cut": ["1"]}))
+    added = next(i for i in app.farm.inventory() if i.source == "hog-cut")
+    assert added.name == "Hams" and added.size == 12 and added.count == 2 and added.cut == 1
+
+    with pytest.raises(Redirect):
+        app.dispatch("POST", f"/inventory/{eid}/delete", {}, Form({}))
+    assert app.farm.sheet("hog-cut") is not None
+    assert eid not in [i.id for i in app.farm.inventory()]
+
+
 def test_hidden_number_columns_and_bulk_edit(app, root):
     with pytest.raises(Redirect):
         app.dispatch("POST", "/create", {}, Form({"id": ["hog-a"], "species": ["hog"]}))

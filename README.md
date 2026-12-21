@@ -18,6 +18,14 @@ cuttr server                   # http://127.0.0.1:8715
 |---|---|
 | `cuttr server [--port] [--host] [--root]` | Index, print a summary, run the web UI
 
+## Inventory
+
+`/inventory` tracks packed meat as type + size + quantity (e.g. a 4.2 lb pork
+shoulder roast, or 20 × 1 lb sausage packs), stored in `inventory.yaml` in the
+data root. Each row can record an optional source cutsheet, cut number and date.
+The "+ button" on a cutsheet row adds that cut straight to inventory. The list
+has an add form and a Save all / Delete per row.
+
 The cutsheet list has checkboxes for bulk Delete (to `.trash/`), Print selected
 (one printable HTML page per sheet), PDF selected (one flowing PDF; cut tables
 are never split across pages) and Edit selected (edit several same-species

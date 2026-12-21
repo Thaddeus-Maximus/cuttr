@@ -19,6 +19,7 @@ DEFAULTS = {
     "statuses": {"drafted": "Drafted", "sent": "Sent to butcher",
                  "received": "Received meat back"},
     "received_status": "received",
+    "inventory_file": "inventory.yaml",
 }
 
 
@@ -75,6 +76,10 @@ class Config:
     @property
     def received_status(self) -> str:
         return str(self.raw["received_status"])
+
+    @property
+    def inventory_file(self) -> str:
+        return str(self.raw["inventory_file"])
 
     @property
     def yield_basis(self) -> str:

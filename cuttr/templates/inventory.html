@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Inventory{% endblock %}
+{% block main %}
+<div class="titlebar">
+  <h1>Inventory</h1>
+  <span class="muted">{{ items|length }} item{{ '' if items|length == 1 else 's' }} ·
+    {{ app.num(items|map(attribute='total')|sum) }} {{ unit }} total</span>
+</div>
+
+<form method="post" action="/inventory" class="panel inv-add no-print">
+  <div class="row">
+    <label>Item <input name="name" placeholder="e.g. Pork shoulder roast" required></label>
+    <label>Size ({{ unit }}) <input name="size" inputmode="decimal" placeholder="4.2"></label>
+    <label>Qty <input name="count" inputmode="numeric" value="1"></label>
+    <label>Source <input name="source" placeholder="cutsheet ID (optional)"></label>
+    <label>Cut # <input name="cut" inputmode="numeric" placeholder="optional"></label>
+    <label>Date <input name="date" placeholder="optional"></label>
+    <button class="primary">Add item</button>
+  </div>
+  <label class="row" style="margin-top:.6rem">Notes <textarea name="notes" rows="2" style="flex:1"></textarea></label>
+</form>
+
+{% if items %}
+<form id="invform" method="post" action="/inventory/save-all" class="no-print">
+<div class="row" style="margin:.8rem 0"><button class="primary">Save all</button>
+  <span class="muted small">Edits write back to inventory.yaml.</span></div>
+<table class="invlist">
+  <thead><tr><th>Item</th><th>Size ({{ unit }})</th><th>Qty</th><th>Total ({{ unit }})</th>
+    <th>Source</th><th>Date</th><th>Notes</th><th></th></tr></thead>
+  <tbody>
+  {% for it in items %}
+  <tr>
+    <input type="hidden" name="item" value="{{ it.id }}">
+    <td><input name="i{{ loop.index0 }}_name" value="{{ it.name }}"></td>
+    <td><input inputmode="decimal" name="i{{ loop.index0 }}_size" value="{{ app.num(it.size) }}" placeholder="?"></td>
+    <td><input inputmode="numeric" name="i{{ loop.index0 }}_count" value="{{ it.count }}"></td>
+    <td class="num">{{ app.num(it.total) }}</td>
+    <td><input name="i{{ loop.index0 }}_source" value="{{ it.source }}" placeholder="—">
+      <input inputmode="numeric" name="i{{ loop.index0 }}_cut" value="{{ app.num(it.cut) }}" placeholder="cut #" style="width:5rem"></td>
+    <td><input name="i{{ loop.index0 }}_date" value="{{ it.date }}" placeholder="—"></td>
+    <td><textarea rows="2" name="i{{ loop.index0 }}_notes">{{ it.notes }}</textarea></td>
+    <td><button class="danger" formaction="/inventory/{{ it.id|q }}/delete"
+        data-confirm="Delete {{ it.id }} from inventory?">Delete</button></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</form>
+{% else %}
+<p class="empty">No inventory items yet. Add one above, or use “Add to inventory” on a cutsheet row.</p>
+{% endif %}
+{% endblock %}

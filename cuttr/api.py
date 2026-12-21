@@ -4,10 +4,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import config, frontmatter, pdf as pdf_mod
+from . import config, frontmatter, inventory as inv_mod, pdf as pdf_mod
 from . import sheets as sheets_mod
 from .index import Index
-from .model import build
+from .model import InventoryItem, build, number
 from .writes import WriteError, safe_name, trash
 
 
@@ -79,6 +79,28 @@ class Cuttr:
             raise WriteError(f"no cutsheet for {eid!r}")
         sheets_mod.save(self.root, self.cfg, s, form)
         self.index.refresh(force=True)
+
+    def inventory(self) -> list[InventoryItem]:
+        out = []
+        for r in inv_mod.items(self.root, self.cfg):
+            out.append(InventoryItem(
+                id=str(r.get("id", "")), name=str(r.get("name", "")),
+                size=number(r.get("size")),
+                count=int(number(r.get("count")) or 1),
+                unit=str(r.get("unit") or self.cfg.unit),
+                source=str(r.get("source") or ""),
+                cut=int(n) if (n := number(r.get("cut"))) is not None else None,
+                date=str(r.get("date") or ""), notes=str(r.get("notes") or "")))
+        return out
+
+    def add_inventory(self, form) -> str:
+        return inv_mod.add(self.root, self.cfg, dict(form))
+
+    def update_inventory(self, eid: str, form) -> None:
+        inv_mod.update(self.root, self.cfg, eid, dict(form))
+
+    def delete_inventory(self, eid: str) -> None:
+        inv_mod.delete(self.root, self.cfg, eid)
 
     @property
     def statuses(self):

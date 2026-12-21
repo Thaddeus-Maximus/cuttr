@@ -33,6 +33,7 @@
 {% endif %}
 
 <form method="post" action="/s/{{ s.id|q }}" id="sheetform">
+<input type="hidden" name="sheet" value="{{ s.id }}">
 <div class="weights no-print">
   <label>Live weight ({{ app.unit() }}) <input name="live_weight" value="{{ app.num(s.live_weight) }}" placeholder="?"></label>
   <label>Hanging weight ({{ app.unit() }}) <input name="hanging_weight" value="{{ app.num(s.hanging_weight) }}" placeholder="?"></label>
@@ -62,7 +63,9 @@
   {% for c in s.cuts %}
   <tr data-cut="{{ c.number }}">
     <td class="num"><span class="cutno">{{ c.number }}</span></td>
-    <td class="cut-name-cell">{{ c.name }}</td>
+    <td class="cut-name-cell">{{ c.name }}
+      <button type="submit" class="invadd no-print" name="add_cut" value="{{ c.number }}"
+        formaction="/inventory/from-cut" title="Add to inventory">+</button></td>
     <td><textarea aria-label="treatment" rows="2" name="c_{{ loop.index }}_treatment">{{ c.treatment }}</textarea></td>
     <td><textarea aria-label="packaging" rows="2" name="c_{{ loop.index }}_packaging">{{ c.packaging }}</textarea></td>
     {% if app.has_weights(s) %}

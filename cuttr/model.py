@@ -35,6 +35,23 @@ class Cut:
 
 
 @dataclass
+class InventoryItem:
+    id: str
+    name: str
+    size: float | None = None       # weight of one piece/pack
+    count: int = 1
+    unit: str = "lb"
+    source: str = ""               # cutsheet ID
+    cut: int | None = None         # cut number on that sheet
+    date: str = ""                 # date from the source sheet
+    notes: str = ""
+
+    @property
+    def total(self) -> float:
+        return (self.size or 0) * self.count
+
+
+@dataclass
 class Sheet:
     id: str
     species: str

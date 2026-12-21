@@ -60,3 +60,6 @@ Recorded from the design Q&A, 2026-12-02.
   configurable in YAML; only when a sheet reaches the configured received stage
   are missing weights listed as info-only notes. Bulk PDF flows continuously and
   keeps each cut table on one page.
+- **D-32** (2026-12-21) Inventory is stored in `inventory.yaml` (human-readable,
+  comment-friendly, better than CSV for optional fields; SQLite stays derived).
+  Items are type + size + quantity, with optional cutsheet/cut/date source.

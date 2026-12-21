@@ -12,10 +12,10 @@
     });
   }
 
-  document.querySelectorAll("form[data-confirm]").forEach((form) => {
-    form.addEventListener("submit", (ev) => {
-      if (!confirm(form.dataset.confirm)) ev.preventDefault();
-    });
+  document.querySelectorAll("[data-confirm]").forEach((el) => {
+    const ask = (ev) => { if (!confirm(el.dataset.confirm)) ev.preventDefault(); };
+    if (el.tagName === "FORM") el.addEventListener("submit", ask);
+    else el.addEventListener("click", ask);
   });
 
   // Tab into a field (or click it) and the whole value is selected, ready to replace.

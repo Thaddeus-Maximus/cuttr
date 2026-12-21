@@ -75,6 +75,12 @@ class App:
         ("GET", r"/", "home"),
         ("GET", r"/create", "create"),
         ("POST", r"/create", "create_save"),
+        ("GET", r"/inventory", "inventory"),
+        ("POST", r"/inventory", "inventory_add"),
+        ("POST", r"/inventory/from-cut", "inventory_from_cut"),
+        ("POST", r"/inventory/save-all", "inventory_save_all"),
+        ("POST", r"/inventory/(?P<eid>[^/]+)/delete", "inventory_delete"),
+        ("POST", r"/inventory/(?P<eid>[^/]+)", "inventory_save"),
         ("GET", r"/lint", "lint"),
         ("GET", r"/api/next-id", "api_next_id"),
         ("POST", r"/bulk/delete", "bulk_delete"),
@@ -157,6 +163,43 @@ class App:
                     {"Content-Disposition": f'attachment; filename="{eid}.md"'})
         return ("application/pdf", self.farm.pdf(eid),
                 {"Content-Disposition": f'attachment; filename="{eid}.pdf"'})
+
+    def r_inventory(self, query, **_):
+        return self.page("inventory.html", items=self.farm.inventory(), unit=self.farm.config.unit)
+
+    def r_inventory_add(self, form, **_):
+        self.farm.add_inventory(form)
+        raise Redirect("/inventory")
+
+    def r_inventory_from_cut(self, form, **_):
+        s = self.farm.sheet(form.get("sheet", ""))
+        if s is None:
+            raise WriteError("no such cutsheet")
+        raw = form.get("add_cut") or form.get("cut", "")
+        cut = next((c for c in s.cuts if c.number == int(raw)), None) if raw else None
+        if cut is None:
+            raise WriteError("no such cut")
+        self.farm.add_inventory({
+            "name": cut.name, "size": self.num(cut.weight),
+            "count": self.num(cut.packages) or "1", "unit": self.farm.config.unit,
+            "source": s.id, "cut": str(cut.number), "date": "", "notes": "",
+        })
+        raise Redirect("/inventory")
+
+    def r_inventory_save_all(self, form, **_):
+        for i, eid in enumerate(form.getlist("item")):
+            prefix = f"i{i}_"
+            sub = {k[len(prefix):]: v for k, v in form.items() if k.startswith(prefix)}
+            self.farm.update_inventory(eid, sub)
+        raise Redirect("/inventory")
+
+    def r_inventory_save(self, eid, form, **_):
+        self.farm.update_inventory(eid, form)
+        raise Redirect("/inventory")
+
+    def r_inventory_delete(self, eid, **_):
+        self.farm.delete_inventory(eid)
+        raise Redirect("/inventory")
 
     def r_api_next_id(self, query, **_):
         species = query.get("species") or self.farm.config.raw["default_species"]
