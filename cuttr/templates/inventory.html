@@ -24,7 +24,7 @@
       <h2 style="margin:0">Add items</h2>
       <button type="button" id="addrow">+ Add row</button>
       <button class="primary">Save all</button>
-      <span class="muted small">Tab switches fields · Enter adds a blank row · Shift+Enter copies the row and jumps to weight.</span>
+      <span class="muted small">Tab switches fields · Enter copies the row and jumps to weight · Shift+Enter adds a blank row.</span>
     </div>
     <table class="inv-add-table">
       <thead><tr><th>Item</th><th>Size ({{ unit }})</th><th>Qty</th><th>Source</th>
@@ -33,33 +33,42 @@
     </table>
   </div>
 
-  {% if items %}
-  <div class="row" style="margin:.8rem 0"><button class="primary">Save all</button>
-    <span class="muted small">Edits write back to inventory.yaml; new rows above are added on save.</span></div>
-  <table class="invlist">
-    <thead><tr><th>Item</th><th>Size ({{ unit }})</th><th>Qty</th><th>Total ({{ unit }})</th>
-      <th>Source</th><th>Date</th><th>Notes</th><th></th></tr></thead>
-    <tbody>
-    {% for it in items %}
-    <tr>
-      <input type="hidden" name="item" value="{{ it.id }}">
-      <td><input name="i{{ loop.index0 }}_name" value="{{ it.name }}"></td>
-      <td><input inputmode="decimal" name="i{{ loop.index0 }}_size" value="{{ app.num(it.size) }}" placeholder="?"></td>
-      <td><input inputmode="numeric" name="i{{ loop.index0 }}_count" value="{{ it.count }}"></td>
-      <td class="num">{{ app.num(it.total) }}</td>
-      <td><input name="i{{ loop.index0 }}_source" value="{{ it.source }}" placeholder="—">
-        <input inputmode="numeric" name="i{{ loop.index0 }}_cut" value="{{ app.num(it.cut) }}" placeholder="cut #" style="width:5rem"></td>
-      <td><input name="i{{ loop.index0 }}_date" value="{{ it.date }}" placeholder="—"></td>
-      <td><textarea rows="2" name="i{{ loop.index0 }}_notes">{{ it.notes }}</textarea></td>
-      <td><button class="danger" formaction="/inventory/{{ it.id|q }}/delete"
-          data-confirm="Delete {{ it.id }} from inventory?">Delete</button></td>
-    </tr>
-    {% endfor %}
-    </tbody>
-  </table>
+  <div class="inv-search-bar no-print">
+    <input id="invsearch" type="search" placeholder="Search inventory…" autofocus
+      aria-label="Search inventory" autocomplete="off">
+    <span class="muted small" id="invcounts">{{ groups|length }} groups</span>
+  </div>
+
+  {% for g in groups %}
+  <details class="inv-group" data-search="{{ g.search }}">
+    <summary>{{ g.name }} <span class="muted small">{{ g.rows|length }} line{{ '' if g.rows|length == 1 else 's' }} ·
+      {{ app.num(g.total) }} {{ unit }}</span></summary>
+    <table class="invlist">
+      <thead><tr><th>Item</th><th>Size ({{ unit }})</th><th>Qty</th><th>Total ({{ unit }})</th>
+        <th>Source</th><th>Date</th><th>Notes</th><th></th></tr></thead>
+      <tbody>
+      {% for idx, it in g.rows %}
+      <tr>
+        <input type="hidden" name="item" value="{{ it.id }}">
+        <td><input name="i{{ idx }}_name" value="{{ it.name }}"></td>
+        <td><input inputmode="decimal" name="i{{ idx }}_size" value="{{ app.num(it.size) }}" placeholder="?"></td>
+        <td><input inputmode="numeric" name="i{{ idx }}_count" value="{{ it.count }}"></td>
+        <td class="num">{{ app.num(it.total) }}</td>
+        <td><input name="i{{ idx }}_source" value="{{ it.source }}" placeholder="—">
+          <input inputmode="numeric" name="i{{ idx }}_cut" value="{{ app.num(it.cut) }}" placeholder="cut #" style="width:5rem"></td>
+        <td><input name="i{{ idx }}_date" value="{{ it.date }}" placeholder="—"></td>
+        <td><textarea rows="2" name="i{{ idx }}_notes">{{ it.notes }}</textarea></td>
+        <td><button class="danger" formaction="/inventory/{{ it.id|q }}/delete"
+            data-confirm="Delete {{ it.id }} from inventory?">Delete</button></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </details>
   {% else %}
   <p class="empty">No inventory items yet. Add one above, or use “Add to inventory” on a cutsheet row.</p>
-  {% endif %}
+  {% endfor %}
+  <div class="row no-print" style="margin-top:.8rem"><button class="primary">Save all</button></div>
 </form>
 <template id="addrow-template">{{ add_row(unit) }}</template>
 {% endblock %}
@@ -79,13 +88,29 @@
     body.appendChild(row);
     (copyFrom ? row.querySelector('[name="size"]') : row.querySelector("input")).focus();
   }
-
   document.getElementById("addrow").addEventListener("click", () => addRow());
   document.addEventListener("keydown", (ev) => {
     if (ev.key !== "Enter" || !ev.target.matches("#addrows input")) return;
     ev.preventDefault();
-    addRow(ev.shiftKey ? ev.target.closest("#addrows tr") : null);
+    addRow(ev.shiftKey ? null : ev.target.closest("#addrows tr"));
   });
+
+  const search = document.getElementById("invsearch");
+  const groups = Array.from(document.querySelectorAll(".inv-group"));
+  function filter() {
+    const q = search.value.trim().toLowerCase();
+    let shown = 0;
+    groups.forEach((g) => {
+      const hit = !q || g.dataset.search.includes(q);
+      g.hidden = !hit;
+      if (hit) shown++;
+    });
+    groups.forEach((g) => { if (!g.hidden) g.open = !!q && shown <= 4; });
+    document.getElementById("invcounts").textContent =
+      shown + (q ? " of " + groups.length + " groups" : " groups");
+  }
+  search.addEventListener("input", filter);
+  filter();
 })();
 </script>
 {% endblock %}

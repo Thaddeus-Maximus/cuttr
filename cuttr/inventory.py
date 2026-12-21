@@ -32,9 +32,29 @@ def read(root: Path, cfg) -> CommentedMap:
     return loaded
 
 
+def normalize(data: CommentedMap) -> None:
+    """Merge rows with the same name/size/unit by adding their quantities."""
+    seen, out = {}, []
+    for row in data["items"]:
+        key = (str(row.get("name", "")).strip().casefold(),
+               number(row.get("size")), str(row.get("unit") or ""))
+        if key in seen:
+            target = seen[key]
+            target["count"] = (int(number(target.get("count")) or 0)
+                               + int(number(row.get("count")) or 0))
+            for k in ("source", "cut", "date", "notes"):
+                if not target.get(k) and row.get(k):
+                    target[k] = row[k]
+        else:
+            seen[key] = row
+            out.append(row)
+    data["items"] = CommentedSeq(out)
+
+
 def write(root: Path, cfg, data: CommentedMap) -> None:
     from io import StringIO
     from .paths import atomic_write
+    normalize(data)
     buf = StringIO()
     _yaml.dump(data, buf)
     atomic_write(path(root, cfg), buf.getvalue())

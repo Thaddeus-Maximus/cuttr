@@ -165,7 +165,17 @@ class App:
                 {"Content-Disposition": f'attachment; filename="{eid}.pdf"'})
 
     def r_inventory(self, query, **_):
-        return self.page("inventory.html", items=self.farm.inventory(), unit=self.farm.config.unit)
+        items = sorted(self.farm.inventory(), key=lambda i: (i.name.casefold(), i.size or 0))
+        groups, n = [], 0
+        for it in items:
+            if not groups or groups[-1]["key"] != it.name.casefold():
+                groups.append({"key": it.name.casefold(), "name": it.name, "rows": []})
+            groups[-1]["rows"].append((n, it))
+            n += 1
+        for g in groups:
+            g["search"] = " ".join([g["name"]] + [f"{i.source} {i.notes} {i.cut or ''}" for _, i in g["rows"]]).casefold()
+            g["total"] = sum(i.total for _, i in g["rows"])
+        return self.page("inventory.html", items=items, groups=groups, unit=self.farm.config.unit)
 
     def _add_inventory_rows(self, form) -> None:
         fields = ("name", "size", "count", "source", "cut", "date", "notes", "unit")

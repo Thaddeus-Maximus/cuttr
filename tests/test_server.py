@@ -91,6 +91,14 @@ def test_inventory_crud_and_from_cut(app, root):
     assert [i.name for i in app.farm.inventory()] == ["Lamb rack", "Lamb chops"]
     assert [i.total for i in app.farm.inventory()] == [2.5, 8]
 
+    app.farm.add_inventory({"name": "Ground Pork", "size": "1", "count": "4"})
+    app.farm.add_inventory({"name": "Ground Pork", "size": "1", "count": "7"})
+    merged = [i for i in app.farm.inventory() if i.name == "Ground Pork"]
+    assert len(merged) == 1 and merged[0].count == 11
+
+    page = app.dispatch("GET", "/inventory", {}, Form({}))
+    assert 'id="invsearch"' in page and "autofocus" in page and "data-search=" in page
+
     eid = app.farm.add_inventory({"name": "Pork shoulder roast", "size": "4.2",
                                   "count": "1", "source": "hog-001", "cut": "1", "notes": "roast"})
     item = next(i for i in app.farm.inventory() if i.id == eid)
