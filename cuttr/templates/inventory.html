@@ -88,9 +88,11 @@
     {% set available = it.count - taken.get(it.id, 0) %}
     <tr>
       <td class="cart-cell" data-cart-id="{{ it.id }}" data-available="{{ available }}">
-        <button type="button" class="cart-minus {% if in_cart == 0 %}off{% endif %}" aria-label="remove one">−</button>
-        <input inputmode="numeric" value="{{ in_cart }}" aria-label="quantity in cart">
-        <button type="button" class="cart-plus {% if in_cart >= available %}off{% endif %}" aria-label="add one">+</button>
+        <div class="cart-controls">
+          <button type="button" class="cart-minus {% if in_cart == 0 %}off{% endif %}" aria-label="remove one">−</button>
+          <input inputmode="numeric" value="{{ in_cart }}" aria-label="quantity in cart">
+          <button type="button" class="cart-plus {% if in_cart >= available %}off{% endif %}" aria-label="add one">+</button>
+        </div>
       </td>
       <td class="item-detail">{{ app.num(it.size) }}{{ unit }} <span class="muted">· {{ it.count }}×</span></td>
       <td>{{ it.source }}{% if it.cut %} / cut {{ it.cut }}{% endif %}</td>
