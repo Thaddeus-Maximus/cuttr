@@ -92,11 +92,10 @@ table.invlist th:nth-child(5) { width: 18%; }
 table.invlist th:nth-child(6) { width: 10%; }
 table.invlist th:nth-child(7) { width: 22%; }
 table.invlist th:nth-child(8) { width: 6%; }
-table.invlist.browse th:nth-child(1) { width: 11rem; }
-table.invlist.browse th:nth-child(2) { width: 10%; }
-table.invlist.browse th:nth-child(3) { width: 8%; }
-table.invlist.browse th:nth-child(4) { width: 30%; }
-table.invlist.browse th:nth-child(5) { width: auto; }
+table.invlist.browse td:nth-child(1) { width: 11rem; }
+table.invlist.browse td:nth-child(2) { width: 9rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+table.invlist.browse td:nth-child(3) { width: 28%; }
+table.invlist.browse td:nth-child(4) { width: auto; }
 .cart-cell {
   display: flex; gap: .35rem; align-items: center; flex-wrap: nowrap;
   width: 100%; min-width: 0; overflow: hidden;

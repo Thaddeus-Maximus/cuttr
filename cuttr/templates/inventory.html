@@ -82,8 +82,6 @@
   <summary>{{ g.name }} <span class="muted small">{{ g.rows|length }} line{{ '' if g.rows|length == 1 else 's' }} ·
     {{ app.num(g.total) }} {{ unit }}</span></summary>
   <table class="invlist browse">
-    <thead><tr><th>Cart</th><th>Size ({{ unit }})</th><th>Qty</th>
-      <th>Source</th><th>Notes</th></tr></thead>
     <tbody>
     {% for idx, it in g.rows %}
     {% set in_cart = cart.get(it.id, 0) %}
@@ -94,7 +92,7 @@
         <input inputmode="numeric" value="{{ in_cart }}" aria-label="quantity in cart">
         <button type="button" class="cart-plus {% if in_cart >= available %}off{% endif %}" aria-label="add one">+</button>
       </td>
-      <td>{{ app.num(it.size) }}</td><td>{{ it.count }}</td>
+      <td class="item-detail">{{ app.num(it.size) }}{{ unit }} <span class="muted">· {{ it.count }}×</span></td>
       <td>{{ it.source }}{% if it.cut %} / cut {{ it.cut }}{% endif %}</td>
       <td>{{ it.notes }}</td>
     </tr>
