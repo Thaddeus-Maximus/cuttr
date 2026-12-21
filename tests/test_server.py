@@ -159,7 +159,9 @@ def test_inventory_crud_and_from_cut(app, root):
     assert len(merged) == 1 and merged[0].count == 11
 
     ctype, html, headers = app.dispatch("GET", "/inventory/export/html", {}, Form({}))
-    assert ctype.startswith("text/html") and "Ground Pork" in html.decode("utf-8")
+    text = html.decode("utf-8")
+    assert ctype.startswith("text/html") and "Ground Pork" in text
+    assert 'id="invsearch"' in text and "data-search=" in text and "autofocus" in text
     assert 'filename="inventory.html"' in headers["Content-Disposition"]
     ctype, data, headers = app.dispatch("GET", "/inventory/export/pdf", {}, Form({}))
     assert ctype == "application/pdf" and data.startswith(b"%PDF")
