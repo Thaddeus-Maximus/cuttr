@@ -18,6 +18,16 @@ cuttr server                   # http://127.0.0.1:8715
 |---|---|
 | `cuttr server [--port] [--host] [--root]` | Index, print a summary, run the web UI
 
+## Taking stock (cart + orders)
+
+`/inventory` opens in browse mode: search, nested groups, and a Take button with
+a quantity on each line. Inventory is the permanent record of what was ever had;
+it is never reduced by a take. `/cart` holds the pending takes (`cart.yaml`);
+Checkout records them in `orders/<order-id>.md` with a description and who it's
+for, and clears the cart. Remaining = inventory count − quantities in orders.
+Editing/deleting inventory is done in the separate `?mode=edit` view and is a
+correction, not a take.
+
 ## Inventory
 
 `/inventory` tracks packed meat as type + size + quantity (e.g. a 4.2 lb pork

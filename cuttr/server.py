@@ -14,6 +14,7 @@ from jinja2 import Environment, PackageLoader, select_autoescape
 
 from . import render
 from .api import Cuttr
+from .model import number
 from .writes import WriteError
 
 STATIC = Path(__file__).parent / "static"
@@ -67,6 +68,9 @@ class App:
     def num(self, v) -> str:
         return "" if v is None else f"{v:g}"
 
+    def cart_count(self) -> int:
+        return sum(self.farm.cart().values())
+
     def has_weights(self, s) -> bool:
         return any(v is not None for v in (s.live_weight, s.hanging_weight, s.carcass_weight))
 
@@ -75,6 +79,12 @@ class App:
         ("GET", r"/", "home"),
         ("GET", r"/create", "create"),
         ("POST", r"/create", "create_save"),
+        ("GET", r"/cart", "cart"),
+        ("POST", r"/cart/add", "cart_add"),
+        ("POST", r"/cart", "cart_save"),
+        ("POST", r"/checkout", "checkout"),
+        ("GET", r"/orders/(?P<oid>[^/]+)", "order"),
+        ("GET", r"/orders", "orders"),
         ("GET", r"/inventory", "inventory"),
         ("POST", r"/inventory", "inventory_add"),
         ("POST", r"/inventory/from-cut", "inventory_from_cut"),
@@ -164,6 +174,43 @@ class App:
         return ("application/pdf", self.farm.pdf(eid),
                 {"Content-Disposition": f'attachment; filename="{eid}.pdf"'})
 
+    def _cart_lines(self):
+        cart = self.farm.cart()
+        by_id = {i.id: i for i in self.farm.inventory()}
+        return [(eid, by_id[eid], n, self.farm.remaining(eid))
+                for eid, n in cart.items() if eid in by_id]
+
+    def r_cart(self, **_):
+        return self.page("cart.html", lines=self._cart_lines(), unit=self.farm.config.unit)
+
+    def r_cart_add(self, form, **_):
+        eid = form.get("id", "")
+        count = int(number(form.get(f"qty_{eid}")) or 1)
+        self.farm.add_to_cart(eid, count)
+        raise Redirect("/cart")
+
+    def r_cart_save(self, form, **_):
+        counts = {}
+        for eid in form.getlist("id"):
+            n = int(number(form.get(f"qty_{eid}")) or 0)
+            if n > 0:
+                counts[eid] = n
+        self.farm.set_cart(counts)
+        raise Redirect("/cart")
+
+    def r_checkout(self, form, **_):
+        oid = self.farm.checkout(form)
+        raise Redirect(f"/orders/{oid}")
+
+    def r_orders(self, **_):
+        return self.page("orders.html", orders=self.farm.orders())
+
+    def r_order(self, oid, **_):
+        order = next((o for o in self.farm.orders() if o.id == oid), None)
+        if order is None:
+            raise NotFound()
+        return self.page("order.html", order=order)
+
     def r_inventory(self, query, **_):
         items = sorted(self.farm.inventory(), key=lambda i: (i.name.casefold(), i.size or 0))
         groups, n = [], 0
@@ -175,7 +222,9 @@ class App:
         for g in groups:
             g["search"] = " ".join([g["name"]] + [f"{i.source} {i.notes} {i.cut or ''}" for _, i in g["rows"]]).casefold()
             g["total"] = sum(i.total for _, i in g["rows"])
-        return self.page("inventory.html", items=items, groups=groups, unit=self.farm.config.unit)
+        taken = self.farm.taken()
+        return self.page("inventory.html", items=items, groups=groups, taken=taken,
+                         edit=query.get("mode") == "edit", unit=self.farm.config.unit)
 
     def _new_inventory_rows(self, form) -> list[dict]:
         fields = ("name", "size", "count", "source", "cut", "date", "notes", "unit")

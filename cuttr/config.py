@@ -20,6 +20,8 @@ DEFAULTS = {
                  "received": "Received meat back"},
     "received_status": "received",
     "inventory_file": "inventory.yaml",
+    "cart_file": "cart.yaml",
+    "orders_dir": "orders",
 }
 
 
@@ -80,6 +82,14 @@ class Config:
     @property
     def inventory_file(self) -> str:
         return str(self.raw["inventory_file"])
+
+    @property
+    def cart_file(self) -> str:
+        return str(self.raw["cart_file"])
+
+    @property
+    def orders_dir(self) -> str:
+        return str(self.raw["orders_dir"])
 
     @property
     def yield_basis(self) -> str:

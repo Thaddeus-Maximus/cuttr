@@ -35,6 +35,27 @@ class Cut:
 
 
 @dataclass
+class OrderLine:
+    id: str                 # inventory item ID this came from
+    name: str
+    size: float | None
+    count: int
+    unit: str = "lb"
+    source: str = ""
+    cut: int | None = None
+
+
+@dataclass
+class Order:
+    id: str
+    description: str = ""
+    recipient: str = ""
+    date: str = ""
+    lines: list[OrderLine] = field(default_factory=list)
+    notes: str = ""
+
+
+@dataclass
 class InventoryItem:
     id: str
     name: str

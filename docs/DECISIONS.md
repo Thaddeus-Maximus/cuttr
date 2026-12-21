@@ -63,3 +63,7 @@ Recorded from the design Q&A, 2026-12-02.
 - **D-32** (2026-12-21) Inventory is stored in `inventory.yaml` (human-readable,
   comment-friendly, better than CSV for optional fields; SQLite stays derived).
   Items are type + size + quantity, with optional cutsheet/cut/date source.
+- **D-33** (2026-12-21) Inventory is a permanent record of what was ever had.
+  Takes go into a cart and then orders (one Markdown per order, with description
+  and recipient); current stock is inventory minus ordered quantities. Removing
+  or changing inventory is a correction, done in a separate edit mode.

@@ -16,8 +16,20 @@
   <h1>Inventory</h1>
   <span class="muted">{{ items|length }} item{{ '' if items|length == 1 else 's' }} ·
     {{ app.num(items|map(attribute='total')|sum) }} {{ unit }} total</span>
+  <div class="actions">
+    {% if edit %}<a class="btn" href="/inventory">Done editing</a>
+    {% else %}<a class="btn" href="/inventory?mode=edit">Edit inventory</a>
+      <a class="btn primary" href="/cart">Cart ({{ app.cart_count() }})</a>{% endif %}
+  </div>
 </div>
 
+<div class="inv-search-bar no-print">
+  <input id="invsearch" type="search" placeholder="Search inventory…" autofocus
+    aria-label="Search inventory" autocomplete="off">
+  <span class="muted small" id="invcounts">{{ groups|length }} groups</span>
+</div>
+
+{% if edit %}
 <form method="post" action="/inventory/save-all" class="no-print" id="invform">
   <div class="panel inv-add">
     <div class="row" style="margin-bottom:.5rem">
@@ -32,13 +44,6 @@
       <tbody id="addrows">{{ add_row(unit) }}</tbody>
     </table>
   </div>
-
-  <div class="inv-search-bar no-print">
-    <input id="invsearch" type="search" placeholder="Search inventory…" autofocus
-      aria-label="Search inventory" autocomplete="off">
-    <span class="muted small" id="invcounts">{{ groups|length }} groups</span>
-  </div>
-
   {% for g in groups %}
   <details class="inv-group" data-search="{{ g.search }}">
     <summary>{{ g.name }} <span class="muted small">{{ g.rows|length }} line{{ '' if g.rows|length == 1 else 's' }} ·
@@ -66,34 +71,66 @@
     </table>
   </details>
   {% else %}
-  <p class="empty">No inventory items yet. Add one above, or use “Add to inventory” on a cutsheet row.</p>
+  <p class="empty">No inventory items yet. Add one above.</p>
   {% endfor %}
   <div class="row no-print" style="margin-top:.8rem"><button class="primary">Save all</button></div>
 </form>
 <template id="addrow-template">{{ add_row(unit) }}</template>
+{% else %}
+<form method="post" action="/cart/add" id="takeform">
+{% for g in groups %}
+<details class="inv-group" data-search="{{ g.search }}">
+  <summary>{{ g.name }} <span class="muted small">{{ g.rows|length }} line{{ '' if g.rows|length == 1 else 's' }} ·
+    {{ app.num(g.total) }} {{ unit }}</span></summary>
+  <table class="invlist browse">
+    <thead><tr><th>Item</th><th>Size ({{ unit }})</th><th>Qty</th><th>Taken</th>
+      <th>Remaining</th><th>Take</th><th>Source</th><th>Notes</th></tr></thead>
+    <tbody>
+    {% for idx, it in g.rows %}
+    <tr>
+      <td>{{ it.name }}</td><td>{{ app.num(it.size) }}</td><td>{{ it.count }}</td>
+      <td>{{ taken.get(it.id, 0) }}</td>
+      <td class="num">{{ it.count - taken.get(it.id, 0) }}</td>
+      <td class="take-cell">
+        <input inputmode="numeric" name="qty_{{ it.id }}" value="1" aria-label="quantity to take">
+        <button type="submit" name="id" value="{{ it.id }}" title="Add to cart">Take</button>
+      </td>
+      <td>{{ it.source }}{% if it.cut %} / cut {{ it.cut }}{% endif %}</td>
+      <td>{{ it.notes }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</details>
+{% else %}
+<p class="empty">No inventory items yet. Use Edit inventory to add some.</p>
+{% endfor %}
+</form>
+{% endif %}
 {% endblock %}
 {% block scripts %}
 <script>
 (() => {
-  const body = document.getElementById("addrows");
   const template = document.getElementById("addrow-template");
-
-  function addRow(copyFrom) {
-    const row = template.content.firstElementChild.cloneNode(true);
-    if (copyFrom) {
-      const from = Array.from(copyFrom.querySelectorAll("input, textarea"));
-      const to = Array.from(row.querySelectorAll("input, textarea"));
-      from.forEach((source, i) => { if (to[i]) to[i].value = source.value; });
+  if (template) {
+    const body = document.getElementById("addrows");
+    function addRow(copyFrom) {
+      const row = template.content.firstElementChild.cloneNode(true);
+      if (copyFrom) {
+        const from = Array.from(copyFrom.querySelectorAll("input, textarea"));
+        const to = Array.from(row.querySelectorAll("input, textarea"));
+        from.forEach((source, i) => { if (to[i]) to[i].value = source.value; });
+      }
+      body.appendChild(row);
+      (copyFrom ? row.querySelector('[name="size"]') : row.querySelector("input")).focus();
     }
-    body.appendChild(row);
-    (copyFrom ? row.querySelector('[name="size"]') : row.querySelector("input")).focus();
+    document.getElementById("addrow").addEventListener("click", () => addRow());
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Enter" || !ev.target.matches("#addrows input")) return;
+      ev.preventDefault();
+      addRow(ev.shiftKey ? null : ev.target.closest("#addrows tr"));
+    });
   }
-  document.getElementById("addrow").addEventListener("click", () => addRow());
-  document.addEventListener("keydown", (ev) => {
-    if (ev.key !== "Enter" || !ev.target.matches("#addrows input")) return;
-    ev.preventDefault();
-    addRow(ev.shiftKey ? null : ev.target.closest("#addrows tr"));
-  });
 
   const search = document.getElementById("invsearch");
   const groups = Array.from(document.querySelectorAll(".inv-group"));

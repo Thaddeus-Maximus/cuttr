@@ -15,6 +15,8 @@
     <a href="/" data-match="/">Cutsheets</a>
     <a href="/create">New cutsheet</a>
     <a href="/inventory">Inventory</a>
+    <a href="/cart">Cart{% set c = app.cart_count() %}{% if c %} <span class="badge status">{{ c }}</span>{% endif %}</a>
+    <a href="/orders">Orders</a>
     <a href="/lint">Lint{% set n = app.warning_count() %}{% if n %} <span class="lintcount">{{ n }}</span>{% endif %}</a>
   </nav>
 </header>
@@ -25,6 +27,7 @@
   <a href="/" data-match="/">Sheets</a>
   <a href="/create" class="add">+ New</a>
   <a href="/inventory">Inventory</a>
+  <a href="/cart">Cart</a>
   <a href="/lint">Lint{% if n %} <span class="lintcount">{{ n }}</span>{% endif %}</a>
 </nav>
 <script src="{{ static('app.js') }}"></script>

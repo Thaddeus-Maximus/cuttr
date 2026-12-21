@@ -79,8 +79,41 @@ def test_bulk_actions_and_next_id(app, root):
     assert app.farm.sheet("lamb-001") is not None
 
 
+def test_inventory_browse_mode_and_cart_checkout(app, root):
+    default = app.dispatch("GET", "/inventory", {}, Form({}))
+    assert 'id="takeform"' in default and 'id="invform"' not in default
+    edit = app.dispatch("GET", "/inventory", {"mode": "edit"}, Form({}))
+    assert 'id="invform"' in edit and "Save all" in edit
+
+    eid = app.farm.add_inventory({"name": "Ground Pork", "size": "1", "count": "5"})
+    with pytest.raises(Redirect) as r:
+        app.dispatch("POST", "/cart/add", {}, Form({"id": [eid], f"qty_{eid}": ["2"]}))
+    assert r.value.url == "/cart"
+    assert app.farm.cart() == {eid: 2}
+    assert app.farm.inventory()[0].count == 5          # inventory is a permanent record
+    assert app.farm.remaining(eid) == 5                # the cart doesn't reduce stock
+
+    cart = app.dispatch("GET", "/cart", {}, Form({}))
+    assert "Ground Pork" in cart and ">2<" in cart
+
+    with pytest.raises(WriteError):
+        app.dispatch("POST", "/cart/add", {}, Form({"id": [eid], f"qty_{eid}": ["9"]}))
+
+    with pytest.raises(Redirect) as r:
+        app.dispatch("POST", "/checkout", {}, Form({
+            "description": ["Butcher order"], "recipient": ["Neighbour"], "date": [""]}))
+    oid = r.value.url.rsplit("/", 1)[-1]
+    assert (root / "orders" / f"{oid}.md").is_file()
+    assert app.farm.cart() == {}
+    assert app.farm.remaining(eid) == 3
+
+    assert oid in app.dispatch("GET", "/orders", {}, Form({}))
+    detail = app.dispatch("GET", f"/orders/{oid}", {}, Form({}))
+    assert "Butcher order" in detail and "Neighbour" in detail and "Ground Pork" in detail
+
+
 def test_inventory_crud_and_from_cut(app, root):
-    page = app.dispatch("GET", "/inventory", {}, Form({}))
+    page = app.dispatch("GET", "/inventory", {"mode": "edit"}, Form({}))
     assert "No inventory items yet" in page
     assert '<template id="addrow-template">' in page and 'id="addrows"' in page
 

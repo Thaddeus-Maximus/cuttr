@@ -4,10 +4,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import config, frontmatter, inventory as inv_mod, pdf as pdf_mod
+from . import config, frontmatter, inventory as inv_mod, orders as ord_mod, pdf as pdf_mod
 from . import sheets as sheets_mod
 from .index import Index
-from .model import InventoryItem, build, number
+from .model import InventoryItem, OrderLine, build, number
 from .writes import WriteError, safe_name, trash
 
 
@@ -92,6 +92,56 @@ class Cuttr:
                 cut=int(n) if (n := number(r.get("cut"))) is not None else None,
                 date=str(r.get("date") or ""), notes=str(r.get("notes") or "")))
         return out
+
+    def cart(self) -> dict[str, int]:
+        return ord_mod.cart(self.root, self.cfg)
+
+    def taken(self) -> dict[str, int]:
+        out: dict[str, int] = {}
+        for order in ord_mod.orders(self.root, self.cfg):
+            for line in order.lines:
+                out[line.id] = out.get(line.id, 0) + line.count
+        return out
+
+    def remaining(self, eid: str) -> int:
+        item = next((i for i in self.inventory() if i.id == eid), None)
+        return (item.count if item else 0) - self.taken().get(eid, 0)
+
+    def add_to_cart(self, eid: str, count: int) -> None:
+        if not any(i.id == eid for i in self.inventory()):
+            raise WriteError(f"no inventory item {eid!r}")
+        remaining = self.remaining(eid)
+        if count < 1 or count > remaining:
+            raise WriteError(f"only {max(0, remaining)} available to take")
+        cart = self.cart()
+        want = cart.get(eid, 0) + count
+        if want > remaining:
+            raise WriteError(f"only {remaining} available to take (cart already has {cart.get(eid, 0)})")
+        cart[eid] = want
+        ord_mod.set_cart(self.root, self.cfg, cart)
+
+    def set_cart(self, counts: dict[str, int]) -> None:
+        ord_mod.set_cart(self.root, self.cfg, counts)
+
+    def orders(self):
+        return ord_mod.orders(self.root, self.cfg)
+
+    def checkout(self, form) -> str:
+        cart = self.cart()
+        if not cart:
+            raise WriteError("the cart is empty")
+        by_id = {i.id: i for i in self.inventory()}
+        lines = []
+        for eid, count in cart.items():
+            item = by_id.get(eid)
+            if item is None:
+                raise WriteError(f"no inventory item {eid!r} in the cart")
+            if count > self.remaining(eid):
+                raise WriteError(f"only {self.remaining(eid)} of {item.name} available")
+            lines.append(OrderLine(id=eid, name=item.name, size=item.size,
+                                   count=int(count), unit=item.unit,
+                                   source=item.source, cut=item.cut))
+        return ord_mod.create_order(self.root, self.cfg, dict(form), lines)
 
     def apply_inventory(self, updates=(), additions=()) -> list[str]:
         return inv_mod.apply(self.root, self.cfg, updates, additions)
