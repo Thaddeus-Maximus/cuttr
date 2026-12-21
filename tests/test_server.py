@@ -89,7 +89,7 @@ def test_inventory_browse_mode_and_cart_checkout(app, root):
     eid = app.farm.add_inventory({"name": "Ground Pork", "size": "1", "count": "5"})
     browse = app.dispatch("GET", "/inventory", {}, Form({}))
     assert "cart-cell" in browse and "cart-minus" in browse and "cart-plus" in browse
-    assert "5x 1lb" in browse
+    assert "5\u00d7</span> 1lb" in browse
     assert "item-detail" in browse and ">CART<" not in browse and ">SIZE<" not in browse
     assert ">Taken<" not in browse and ">Remaining<" not in browse
     with pytest.raises(Redirect) as r:
