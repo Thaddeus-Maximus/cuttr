@@ -105,6 +105,7 @@ table.invlist th:nth-child(5) { width: 18%; }
 table.invlist th:nth-child(6) { width: 10%; }
 table.invlist th:nth-child(7) { width: 22%; }
 table.invlist th:nth-child(8) { width: 6%; }
+.tablewrap table.invlist.browse { min-width: 520px; }
 table.invlist.browse td:nth-child(1) { width: 11rem; }
 table.invlist.browse td:nth-child(2) { width: 9rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
 table.invlist.browse td:nth-child(3) { width: 28%; }

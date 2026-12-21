@@ -1,6 +1,11 @@
 // A cut number is the link between the drawing and the table. Clicking either
 // side highlights every element carrying that number.
 (() => {
+  if (location.pathname === "/cart") {
+    const banner = document.getElementById("cart-banner");
+    if (banner) banner.hidden = true;
+  }
+
   window.initCartSteppers = (scope = document) => {
     scope.querySelectorAll(".cart-cell").forEach((cell) => {
       const input = cell.querySelector("input");
