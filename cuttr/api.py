@@ -127,10 +127,7 @@ class Cuttr:
         available = self.remaining(eid)
         qty = max(0, min(int(qty), max(0, available)))
         cart = self.cart()
-        if qty > 0:
-            cart[eid] = qty
-        else:
-            cart.pop(eid, None)
+        cart[eid] = qty          # zero is allowed until checkout
         ord_mod.set_cart(self.root, self.cfg, cart)
         return qty
 
@@ -203,9 +200,13 @@ class Cuttr:
                 raise WriteError(f"no inventory item {eid!r} in the cart")
             if count > self.remaining(eid):
                 raise WriteError(f"only {self.remaining(eid)} of {item.name} available")
+            if count <= 0:
+                continue
             lines.append(OrderLine(id=eid, name=item.name, size=item.size,
                                    count=int(count), unit=item.unit,
                                    source=item.source, cut=item.cut))
+        if not lines:
+            raise WriteError("the cart has no items to check out")
         return ord_mod.create_order(self.root, self.cfg, dict(form), lines)
 
     def apply_inventory(self, updates=(), additions=()) -> list[str]:

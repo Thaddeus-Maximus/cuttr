@@ -77,7 +77,7 @@ class App:
         return "" if v is None else f"{v:g}"
 
     def cart_count(self) -> int:
-        return sum(self.farm.cart().values())
+        return sum(n for n in self.farm.cart().values() if n > 0)
 
     def has_weights(self, s) -> bool:
         return any(v is not None for v in (s.live_weight, s.hanging_weight, s.carcass_weight))
@@ -244,13 +244,13 @@ class App:
         if form.get("ajax"):
             return ("application/json", json.dumps({
                 "id": eid, "item": self.farm.cart().get(eid, 0),
-                "total": sum(self.farm.cart().values())}).encode())
+                "total": sum(n for n in self.farm.cart().values() if n > 0)}).encode())
         raise Redirect("/inventory")
 
     def r_cart_set(self, eid, form, **_):
         qty = self.farm.set_cart_item(eid, int(number(form.get("qty")) or 0))
         return ("application/json", json.dumps({
-            "id": eid, "item": qty, "total": sum(self.farm.cart().values()),
+            "id": eid, "item": qty, "total": sum(n for n in self.farm.cart().values() if n > 0),
             "available": self.farm.remaining(eid)}).encode())
 
     def r_cart_remove(self, eid, form, **_):

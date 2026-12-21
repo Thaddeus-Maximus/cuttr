@@ -6,24 +6,26 @@
   <div class="actions"><a class="btn" href="/inventory">Back to inventory</a></div>
 </div>
 {% if lines %}
-<form method="post" action="/cart">
 <table class="invlist browse">
-  <thead><tr><th>Item</th><th>Size ({{ unit }})</th><th>Available</th><th>Taking</th><th></th></tr></thead>
   <tbody>
   {% for eid, item, qty, available in lines %}
   <tr>
-    <input type="hidden" name="id" value="{{ eid }}">
-    <td>{{ item.name }}</td><td>{{ app.num(item.size) }}</td><td>{{ available }}</td>
-    <td><input inputmode="numeric" name="qty_{{ eid }}" value="{{ qty }}" aria-label="quantity"></td>
-    <td><button class="danger" formaction="/cart/remove/{{ eid|q }}">Remove</button></td>
+    <td class="cart-cell" data-cart-id="{{ eid }}" data-available="{{ available }}">
+      <div class="cart-controls">
+        <button type="button" class="cart-minus {% if qty == 0 %}off{% endif %}" aria-label="remove one">−</button>
+        <input inputmode="numeric" value="{{ qty }}" aria-label="quantity in cart">
+        <button type="button" class="cart-plus {% if qty >= available %}off{% endif %}" aria-label="add one">+</button>
+      </div>
+    </td>
+    <td>{{ item.name }}</td>
+    <td>{{ app.num(item.size) }}{{ app.unit() }}</td>
+    <td><button type="button" class="danger cart-remove" data-remove="{{ eid }}">Remove</button></td>
   </tr>
   {% endfor %}
   </tbody>
 </table>
-<div class="row" style="margin:.8rem 0"><button>Update cart</button>
-  <span class="muted small">Set a quantity to 0 to remove it.</span></div>
-</form>
-<form method="post" action="/checkout" class="panel">
+<p class="muted small">A quantity of 0 stays in the cart until checkout; orders only include positive quantities.</p>
+<form method="post" action="/checkout" class="panel" id="checkout">
   <h2>Check out</h2>
   <div class="row">
     <label>Description <input name="description" placeholder="e.g. butcher order" required></label>
@@ -35,4 +37,7 @@
 {% else %}
 <p class="empty">Cart is empty. <a href="/inventory">Take something from inventory</a>.</p>
 {% endif %}
+{% endblock %}
+{% block scripts %}
+<script>window.initCartSteppers();</script>
 {% endblock %}

@@ -1,6 +1,44 @@
 // A cut number is the link between the drawing and the table. Clicking either
 // side highlights every element carrying that number.
 (() => {
+  window.initCartSteppers = (scope = document) => {
+    scope.querySelectorAll(".cart-cell").forEach((cell) => {
+      const input = cell.querySelector("input");
+      const minus = cell.querySelector(".cart-minus");
+      const plus = cell.querySelector(".cart-plus");
+      const available = Number(cell.dataset.available);
+
+      function paint(q) {
+        input.value = q;
+        minus.classList.toggle("off", q <= 0);
+        plus.classList.toggle("off", q >= available);
+      }
+      async function set(q) {
+        const res = await fetch("/cart/set/" + encodeURIComponent(cell.dataset.cartId),
+          {method: "POST", body: new URLSearchParams({qty: String(q)})});
+        if (!res.ok) return;
+        const j = await res.json();
+        paint(j.item);
+        window.updateCartBanner(j.total);
+      }
+      minus.addEventListener("click", () => set(Number(input.value) - 1));
+      plus.addEventListener("click", () => set(Number(input.value) + 1));
+      input.addEventListener("change", () => set(Number(input.value)));
+      paint(Number(input.value));
+    });
+
+    scope.querySelectorAll(".cart-remove").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const res = await fetch("/cart/remove/" + encodeURIComponent(btn.dataset.remove),
+          {method: "POST", body: new URLSearchParams({})});
+        if (!res.ok) return;
+        const j = await res.json();
+        window.updateCartBanner(j.total);
+        btn.closest("tr").remove();
+      });
+    });
+  };
+
   window.updateCartBanner = (n) => {
     const banner = document.getElementById("cart-banner");
     if (banner) banner.hidden = !n;

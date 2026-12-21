@@ -44,7 +44,7 @@ def cart(root: Path, cfg) -> dict[str, int]:
     out = {}
     for row in read_cart(root, cfg)["lines"]:
         n = int(number(row.get("count")) or 0)
-        if n > 0:
+        if n >= 0 and row.get("id"):
             out[str(row.get("id"))] = n
     return out
 
@@ -53,7 +53,7 @@ def set_cart(root: Path, cfg, counts: dict[str, int]) -> None:
     data = read_cart(root, cfg)
     data["lines"] = CommentedSeq([
         CommentedMap([("id", eid), ("count", int(n))])
-        for eid, n in counts.items() if int(n) > 0])
+        for eid, n in counts.items() if int(n) >= 0])
     write_cart(root, cfg, data)
 
 

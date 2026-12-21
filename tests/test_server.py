@@ -23,7 +23,7 @@ def test_home_and_create_pages(app):
     assert "Cutsheets" in home and "New cutsheet" in home
     topbar = app.dispatch("GET", "/inventory", {}, Form({}))
     assert 'href="/create">New cutsheet' not in topbar
-    assert "cart-cell" in app.dispatch("GET", "/inventory", {}, Form({}))
+    assert "No inventory items yet" in app.dispatch("GET", "/inventory", {}, Form({}))
     page = app.dispatch("GET", "/create", {}, Form({}))
     assert "New cutsheet" in page and "copy_carcass" in page
 
@@ -112,7 +112,10 @@ def test_inventory_browse_mode_and_cart_checkout(app, root):
     assert json.loads(raw)["item"] == 5          # capped at what's available
     ctype, raw = app.dispatch("POST", f"/cart/set/{eid}", {}, Form({"qty": ["-2"]}))
     assert json.loads(raw)["item"] == 0          # never negative
-    assert app.farm.cart() == {}
+    assert app.farm.cart() == {eid: 0}            # zero stays until checkout
+    assert app.cart_count() == 0
+    with pytest.raises(WriteError):
+        app.dispatch("POST", "/checkout", {}, Form({"description": ["x"], "recipient": ["y"]}))
     with pytest.raises(Redirect):
         app.dispatch("POST", "/cart/add", {}, Form({"id": [eid], f"qty_{eid}": ["2"]}))
 
@@ -126,7 +129,8 @@ def test_inventory_browse_mode_and_cart_checkout(app, root):
     assert app.farm.remaining(eid) == 5                # the cart doesn't reduce stock
 
     cart = app.dispatch("GET", "/cart", {}, Form({}))
-    assert "Ground Pork" in cart and ">2<" in cart
+    assert "Ground Pork" in cart and "cart-cell" in cart and "cart-remove" in cart
+    assert 'value="2"' in cart
 
     with pytest.raises(WriteError):
         app.dispatch("POST", "/cart/add", {}, Form({"id": [eid], f"qty_{eid}": ["9"]}))
@@ -215,10 +219,10 @@ def test_auth_gates_admin_pages(app):
     with pytest.raises(Redirect) as r:
         app.dispatch("GET", "/cutsheets", {}, Form({}))
     assert r.value.url.startswith("/login")
-    assert "cart-cell" in app.dispatch("GET", "/", {}, Form({}))
+    assert "No inventory items yet" in app.dispatch("GET", "/", {}, Form({}))
     assert "Just browsing" in app.dispatch("GET", "/login", {}, Form({}))
 
-    assert "cart-cell" in app.dispatch("GET", "/inventory", {}, Form({}))
+    assert "No inventory items yet" in app.dispatch("GET", "/inventory", {}, Form({}))
     with pytest.raises(Redirect):
         app.dispatch("GET", "/inventory", {"mode": "edit"}, Form({}))
     with pytest.raises(Redirect):
