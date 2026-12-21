@@ -66,6 +66,17 @@ table.bulkedit td input:focus, table.bulkedit td textarea:focus { border-color: 
 .bulk-nums input { width: 5rem !important; }
 .inv-add label { font-weight: 650; }
 .inv-add input, .inv-add textarea { padding: .35rem .5rem; border: 1px solid #aaa; border-radius: 5px; font: inherit; }
+table.inv-add-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+table.inv-add-table th { text-align: left; font-size: .82rem; text-transform: uppercase; color: #555; }
+table.inv-add-table th, table.inv-add-table td { padding: .25rem; }
+table.inv-add-table th:nth-child(1) { width: 24%; }
+table.inv-add-table th:nth-child(2) { width: 9%; }
+table.inv-add-table th:nth-child(3) { width: 7%; }
+table.inv-add-table th:nth-child(4) { width: 17%; }
+table.inv-add-table th:nth-child(5) { width: 8%; }
+table.inv-add-table th:nth-child(6) { width: 12%; }
+table.inv-add-table th:nth-child(7) { width: 23%; }
+table.inv-add-table input, table.inv-add-table textarea { width: 100%; }
 table.invlist { width: 100%; border-collapse: collapse; table-layout: fixed; }
 table.invlist th:nth-child(1) { width: 22%; }
 table.invlist th:nth-child(2) { width: 8%; }

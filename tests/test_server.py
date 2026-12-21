@@ -81,11 +81,20 @@ def test_bulk_actions_and_next_id(app, root):
 def test_inventory_crud_and_from_cut(app, root):
     page = app.dispatch("GET", "/inventory", {}, Form({}))
     assert "No inventory items yet" in page
+    assert 'id="addrow-template"' in page and 'id="addrows"' in page
+
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/inventory", {}, Form({
+            "name": ["Lamb rack", "Lamb chops"], "size": ["2.5", "1.0"],
+            "count": ["1", "8"], "source": ["", ""], "cut": ["", ""],
+            "date": ["", ""], "notes": ["", ""]}))
+    assert [i.name for i in app.farm.inventory()] == ["Lamb rack", "Lamb chops"]
+    assert [i.total for i in app.farm.inventory()] == [2.5, 8]
 
     eid = app.farm.add_inventory({"name": "Pork shoulder roast", "size": "4.2",
                                   "count": "1", "source": "hog-001", "cut": "1", "notes": "roast"})
-    item = app.farm.inventory()[0]
-    assert item.id == eid and item.total == 4.2 and item.source == "hog-001"
+    item = next(i for i in app.farm.inventory() if i.id == eid)
+    assert item.total == 4.2 and item.source == "hog-001"
     assert "Pork shoulder roast" in (root / "inventory.yaml").read_text(encoding="utf-8")
 
     with pytest.raises(Redirect):
@@ -93,7 +102,7 @@ def test_inventory_crud_and_from_cut(app, root):
             "item": [eid], "i0_name": ["Pork shoulder roast"], "i0_size": ["2.0"],
             "i0_count": ["3"], "i0_source": ["hog-001"], "i0_cut": ["1"],
             "i0_date": [""], "i0_notes": ["roast"]}))
-    assert app.farm.inventory()[0].total == 6
+    assert next(i for i in app.farm.inventory() if i.id == eid).total == 6
 
     with pytest.raises(Redirect):
         app.dispatch("POST", "/create", {}, Form({"id": ["hog-cut"], "species": ["hog"]}))

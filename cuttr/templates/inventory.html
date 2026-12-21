@@ -1,4 +1,15 @@
 {% extends "base.html" %}
+{% macro add_row(unit) %}
+<tr>
+  <td><input name="name" placeholder="e.g. Pork shoulder roast"></td>
+  <td><input name="size" inputmode="decimal" placeholder="4.2"></td>
+  <td><input name="count" inputmode="numeric" value="1"></td>
+  <td><input name="source" placeholder="cutsheet ID"></td>
+  <td><input name="cut" inputmode="numeric" placeholder="#"></td>
+  <td><input name="date" placeholder="date"></td>
+  <td><textarea name="notes" rows="1" placeholder="notes"></textarea></td>
+</tr>
+{% endmacro %}
 {% block title %}Inventory{% endblock %}
 {% block main %}
 <div class="titlebar">
@@ -7,18 +18,20 @@
     {{ app.num(items|map(attribute='total')|sum) }} {{ unit }} total</span>
 </div>
 
-<form method="post" action="/inventory" class="panel inv-add no-print">
-  <div class="row">
-    <label>Item <input name="name" placeholder="e.g. Pork shoulder roast" required></label>
-    <label>Size ({{ unit }}) <input name="size" inputmode="decimal" placeholder="4.2"></label>
-    <label>Qty <input name="count" inputmode="numeric" value="1"></label>
-    <label>Source <input name="source" placeholder="cutsheet ID (optional)"></label>
-    <label>Cut # <input name="cut" inputmode="numeric" placeholder="optional"></label>
-    <label>Date <input name="date" placeholder="optional"></label>
-    <button class="primary">Add item</button>
+<form method="post" action="/inventory" class="panel inv-add no-print" id="addform">
+  <div class="row" style="margin-bottom:.5rem">
+    <h2 style="margin:0">Add items</h2>
+    <button type="button" id="addrow">+ Add row</button>
+    <button class="primary">Add all</button>
+    <span class="muted small">Tab moves between fields; Enter adds another row.</span>
   </div>
-  <label class="row" style="margin-top:.6rem">Notes <textarea name="notes" rows="2" style="flex:1"></textarea></label>
+  <table class="inv-add-table">
+    <thead><tr><th>Item</th><th>Size ({{ unit }})</th><th>Qty</th><th>Source</th>
+      <th>Cut #</th><th>Date</th><th>Notes</th></tr></thead>
+    <tbody id="addrows">{{ add_row(unit) }}</tbody>
+  </table>
 </form>
+<template id="addrow-template">{{ add_row(unit) }}</template>
 
 {% if items %}
 <form id="invform" method="post" action="/inventory/save-all" class="no-print">
@@ -49,4 +62,24 @@
 {% else %}
 <p class="empty">No inventory items yet. Add one above, or use “Add to inventory” on a cutsheet row.</p>
 {% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const body = document.getElementById("addrows");
+  const template = document.getElementById("addrow-template");
+  function addRow() {
+    const row = template.content.firstElementChild.cloneNode(true);
+    body.appendChild(row);
+    row.querySelector("input").focus();
+  }
+  document.getElementById("addrow").addEventListener("click", addRow);
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && ev.target.matches("#addrows input")) {
+      ev.preventDefault();
+      addRow();
+    }
+  });
+})();
+</script>
 {% endblock %}

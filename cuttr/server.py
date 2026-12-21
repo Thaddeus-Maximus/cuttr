@@ -168,7 +168,13 @@ class App:
         return self.page("inventory.html", items=self.farm.inventory(), unit=self.farm.config.unit)
 
     def r_inventory_add(self, form, **_):
-        self.farm.add_inventory(form)
+        fields = ("name", "size", "count", "source", "cut", "date", "notes", "unit")
+        for i, name in enumerate(form.getlist("name")):
+            if not name.strip():
+                continue
+            values = {k: (form.getlist(k) or [""])[i] if i < len(form.getlist(k)) else ""
+                      for k in fields}
+            self.farm.add_inventory(values)
         raise Redirect("/inventory")
 
     def r_inventory_from_cut(self, form, **_):
