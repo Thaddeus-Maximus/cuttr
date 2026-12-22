@@ -114,15 +114,17 @@ def test_inventory_browse_mode_and_cart_checkout(app, root):
     assert json.loads(raw)["item"] == 5          # capped at what's available
     ctype, raw = app.dispatch("POST", f"/cart/set/{eid}", {}, Form({"qty": ["-2"]}))
     assert json.loads(raw)["item"] == 0          # never negative
-    assert app.farm.cart() == {eid: 0}            # zero stays until checkout
+    assert app.farm.cart() == {}                  # inventory page removes zero lines
+    app.dispatch("POST", f"/cart/set/{eid}", {}, Form({"qty": ["0"], "keep_zero": ["1"]}))
+    assert app.farm.cart() == {eid: 0}            # cart page keeps zero lines
     assert app.cart_count() == 0
     with pytest.raises(WriteError):
         app.dispatch("POST", "/checkout", {}, Form({"description": ["x"], "recipient": ["y"]}))
     with pytest.raises(Redirect):
         app.dispatch("POST", "/cart/add", {}, Form({"id": [eid], f"qty_{eid}": ["2"]}))
 
-    with pytest.raises(Redirect):
-        app.dispatch("POST", f"/cart/remove/{eid}", {}, Form({}))
+    ctype, raw = app.dispatch("POST", f"/cart/remove/{eid}", {}, Form({"ajax": ["1"]}))
+    assert ctype == "application/json" and json.loads(raw)["total"] == 0
     assert app.farm.cart() == {}
     with pytest.raises(Redirect):
         app.dispatch("POST", "/cart/add", {}, Form({"id": [eid], f"qty_{eid}": ["2"]}))

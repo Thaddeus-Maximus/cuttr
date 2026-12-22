@@ -267,7 +267,8 @@ class App:
         raise Redirect("/inventory")
 
     def r_cart_set(self, eid, form, **_):
-        qty = self.farm.set_cart_item(eid, int(number(form.get("qty")) or 0))
+        qty = self.farm.set_cart_item(eid, int(number(form.get("qty")) or 0),
+                                      keep_zero=bool(form.get("keep_zero")))
         return ("application/json", json.dumps({
             "id": eid, "item": qty, "total": sum(n for n in self.farm.cart().values() if n > 0),
             "available": self.farm.remaining(eid)}).encode())
@@ -275,7 +276,8 @@ class App:
     def r_cart_remove(self, eid, form, **_):
         self.farm.remove_from_cart(eid)
         if form.get("ajax"):
-            return ("application/json", json.dumps({"total": self.farm.cart_count()}).encode())
+            return ("application/json", json.dumps({
+                "total": sum(n for n in self.farm.cart().values() if n > 0)}).encode())
         raise Redirect("/cart")
 
     def r_cart_save(self, form, **_):

@@ -130,11 +130,14 @@ class Cuttr:
     def set_cart(self, counts: dict[str, int]) -> None:
         ord_mod.set_cart(self.root, self.cfg, counts)
 
-    def set_cart_item(self, eid: str, qty: int) -> int:
+    def set_cart_item(self, eid: str, qty: int, keep_zero: bool = False) -> int:
         available = self.remaining(eid)
         qty = max(0, min(int(qty), max(0, available)))
         cart = self.cart()
-        cart[eid] = qty          # zero is allowed until checkout
+        if qty > 0 or keep_zero:
+            cart[eid] = qty      # the cart page keeps zero lines; inventory does not
+        else:
+            cart.pop(eid, None)
         ord_mod.set_cart(self.root, self.cfg, cart)
         return qty
 

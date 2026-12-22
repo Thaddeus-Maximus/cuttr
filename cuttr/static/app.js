@@ -26,7 +26,7 @@
     window.addEventListener("resize", () => { if (!isMobile()) setNav(false); });
   }
 
-  window.initCartSteppers = (scope = document) => {
+  window.initCartSteppers = (scope = document, keepZero = false) => {
     scope.querySelectorAll(".cart-cell").forEach((cell) => {
       const input = cell.querySelector("input");
       const minus = cell.querySelector(".cart-minus");
@@ -39,8 +39,10 @@
         plus.classList.toggle("off", q >= available);
       }
       async function set(q) {
+        const params = {qty: String(q)};
+        if (keepZero) params.keep_zero = "1";
         const res = await fetch("/cart/set/" + encodeURIComponent(cell.dataset.cartId),
-          {method: "POST", body: new URLSearchParams({qty: String(q)})});
+          {method: "POST", body: new URLSearchParams(params)});
         if (!res.ok) return;
         const j = await res.json();
         paint(j.item);
@@ -55,7 +57,7 @@
     scope.querySelectorAll(".cart-remove").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const res = await fetch("/cart/remove/" + encodeURIComponent(btn.dataset.remove),
-          {method: "POST", body: new URLSearchParams({})});
+          {method: "POST", body: new URLSearchParams({ajax: "1"})});
         if (!res.ok) return;
         const j = await res.json();
         window.updateCartBanner(j.total);
