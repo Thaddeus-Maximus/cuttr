@@ -99,7 +99,7 @@
         </div>
       </td>
       <td class="item-detail"><span class="muted">{{ it.count }}×</span> {{ app.num(it.size) }}{{ unit }}
-        {% if prices[it.id].unit > 0 %}<span class="muted">· ({{ prices[it.id].total_label }}/ea)</span>{% endif %}</td>
+        {% if prices[it.id].unit > 0 %}<span class="muted">· ({{ prices[it.id].each_label }}/ea)</span>{% endif %}</td>
       <td>{{ it.source }}{% if it.cut %} / cut {{ it.cut }}{% endif %}</td>
       <td>{{ it.notes }}</td>
     </tr>

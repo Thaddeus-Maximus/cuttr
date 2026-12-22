@@ -21,6 +21,7 @@ from . import render
 from .api import Cuttr
 from .model import number
 from .paths import under
+from . import pricing as pricing_mod
 from .pricing import PricingError
 from .writes import WriteError
 
@@ -116,6 +117,7 @@ class App:
         ("POST", r"/inventory/(?P<eid>[^/]+)", "inventory_save"),
         ("GET", r"/prices", "prices"),
         ("POST", r"/prices/save", "prices_save"),
+        ("POST", r"/prices/save-table", "prices_save_table"),
         ("GET", r"/api/price-test", "prices_test"),
         ("GET", r"/lint", "lint"),
         ("GET", r"/api/next-id", "api_next_id"),
@@ -135,7 +137,7 @@ class App:
 
     ADMIN_ONLY = {
         "home", "create", "create_save", "lint", "api_next_id", "attach", "attachment",
-        "prices", "prices_save", "prices_test",
+        "prices", "prices_save", "prices_save_table", "prices_test",
         "bulk_delete", "bulk_edit", "bulk_edit_save", "bulk_print", "bulk_pdf",
         "download", "print", "sheet", "sheet_save",
         "delete", "rename", "status", "inventory_save", "inventory_delete",
@@ -367,6 +369,21 @@ class App:
         except PricingError as exc:
             return self.page("prices.html", text=text, rules=self.farm.pricing.rules,
                              error=str(exc), sample="")
+        raise Redirect("/prices")
+
+    def r_prices_save_table(self, form, **_):
+        rows, i = [], 0
+        while f"r{i}_match" in form:
+            rows.append({
+                "id": form.get(f"r{i}_id", ""), "match": form.get(f"r{i}_match", ""),
+                "price": form.get(f"r{i}_price", ""), "basis": form.get(f"r{i}_basis", "lb"),
+                "priority": form.get(f"r{i}_priority", "100")})
+            i += 1
+        try:
+            self.farm.save_pricing(pricing_mod.to_yaml(rows))
+        except (PricingError, ValueError) as exc:
+            return self.page("prices.html", text=self.farm.pricing.text,
+                             rules=self.farm.pricing.rules, error=str(exc), sample="")
         raise Redirect("/prices")
 
     def r_prices_test(self, query, **_):

@@ -76,7 +76,8 @@ table.inv-add-table th:nth-child(4) { width: 17%; }
 table.inv-add-table th:nth-child(5) { width: 8%; }
 table.inv-add-table th:nth-child(6) { width: 12%; }
 table.inv-add-table th:nth-child(7) { width: 23%; }
-table.inv-add-table input, table.inv-add-table textarea { width: 100%; }
+table.inv-add-table input, table.inv-add-table textarea, table.inv-add-table select { width: 100%; }
+table.inv-add-table select { padding: .3rem; border: 1px solid #aaa; border-radius: 4px; font: inherit; background: #fff; }
 .attachments ul { margin: .3rem 0 0; padding-left: 1.2rem; }
 .attachform { margin: 0 0 1rem; }
 .attachform label { display: block; font-weight: 650; margin-bottom: .4rem; }

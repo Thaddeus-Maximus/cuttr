@@ -19,10 +19,15 @@ def test_default_rules(root):
     assert a.rule_id == b.rule_id == "pork-sausage"
     assert a.unit == Decimal("6.50")
     assert a.total == Decimal("130.00")
+    assert a.each == Decimal("6.50")
 
     shoulder = pricing.resolve(item("pork shoulder roast", size=2.0, count=1))
     assert shoulder.rule_id == "pork-shoulder"
     assert shoulder.total == Decimal("10.50")
+    assert shoulder.each == Decimal("10.50")
+
+    roast = pricing.resolve(item("lamb leg roast", size=2.8, count=2))
+    assert roast.each == Decimal("25.20") and roast.total == Decimal("50.40")
 
     assert pricing.resolve(item("mystery meat")).rule_id == "default"
 

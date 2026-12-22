@@ -8,6 +8,7 @@ from importlib import resources
 from pathlib import Path
 
 from ruamel.yaml import YAML
+from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
 from .paths import atomic_write
 
@@ -46,6 +47,7 @@ class Price:
     basis: str
     rule_id: str
     total: Decimal
+    each: Decimal = Decimal(0)   # price for one item/pack, not the whole line
 
     def money(self, value: Decimal) -> str:
         return f"${value.quantize(CENT, rounding=ROUND_HALF_UP):,.2f}"
@@ -57,6 +59,24 @@ class Price:
     @property
     def total_label(self) -> str:
         return self.money(self.total)
+
+    @property
+    def each_label(self) -> str:
+        return self.money(self.each)
+
+
+def to_yaml(rows: list[dict]) -> str:
+    """Serialize table-editor rows back into pricing.yaml."""
+    import io
+    data = CommentedMap()
+    data["rules"] = CommentedSeq([
+        CommentedMap([("id", r.get("id", "")), ("match", r.get("match", "")),
+                      ("price", r.get("price", "")), ("basis", r.get("basis", "lb")),
+                      ("priority", int(r.get("priority") or 100))])
+        for r in rows])
+    buf = io.StringIO()
+    YAML().dump(data, buf)
+    return buf.getvalue()
 
 
 class Pricing:
@@ -113,10 +133,9 @@ class Pricing:
     def resolve(self, item) -> Price:
         for rule in self.rules:
             if rule.matches(item.name):
-                if rule.basis == "lb":
-                    qty = Decimal(str(item.size or 0)) * item.count
-                else:
-                    qty = Decimal(item.count)
-                return Price(rule.price, rule.basis, rule.id,
-                             (rule.price * qty).quantize(CENT, rounding=ROUND_HALF_UP))
+                each_qty = Decimal(str(item.size or 0)) if rule.basis == "lb" else Decimal(1)
+                line_qty = each_qty * item.count
+                each = (rule.price * each_qty).quantize(CENT, rounding=ROUND_HALF_UP)
+                total = (rule.price * line_qty).quantize(CENT, rounding=ROUND_HALF_UP)
+                return Price(rule.price, rule.basis, rule.id, total, each)
         return Price(Decimal(0), "lb", "", Decimal(0))

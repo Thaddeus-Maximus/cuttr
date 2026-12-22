@@ -1,4 +1,15 @@
 {% extends "base.html" %}
+{% macro rule_row(i, r) %}
+<tr>
+  <td><input name="r{{ i }}_id" value="{{ r.id if r else '' }}" placeholder="rule id"></td>
+  <td><input name="r{{ i }}_match" value="{{ r.match if r else '' }}" placeholder="pork &amp; sausage"></td>
+  <td><input inputmode="decimal" name="r{{ i }}_price" value="{{ r.price if r else '' }}" placeholder="0.00"></td>
+  <td><select name="r{{ i }}_basis">
+    {% for b in ('lb', 'pack', 'each') %}<option value="{{ b }}" {% if r and r.basis == b %}selected{% endif %}>{{ b }}</option>{% endfor %}
+  </select></td>
+  <td><input inputmode="numeric" name="r{{ i }}_priority" value="{{ r.priority if r else '100' }}"></td>
+</tr>
+{% endmacro %}
 {% block title %}Pricing{% endblock %}
 {% block main %}
 <div class="titlebar">
@@ -8,19 +19,20 @@
 <p class="muted small">Rules are matched case-insensitively, in priority order. The first match wins; your own `pricing.yaml` overrides the shipped defaults.</p>
 
 <h2>Rules</h2>
-<table class="invlist browse">
-  <tbody>
-  {% for r in rules %}
-  <tr>
-    <td class="rulename">{{ r.id }}</td>
-    <td><code>{{ r.match }}</code></td>
-    <td>${{ r.price }}</td>
-    <td>{{ r.basis }}</td>
-    <td class="num">{{ r.priority }}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
+<form method="post" action="/prices/save-table" id="ruleform">
+  <div class="row" style="margin-bottom:.5rem">
+    <button type="button" id="addrule">+ Add rule</button>
+    <button class="primary">Save rules</button>
+    <span class="muted small">Tab switches fields · Enter copies the row · Shift+Enter adds a blank row.</span>
+  </div>
+  <table class="inv-add-table">
+    <thead><tr><th>ID</th><th>Match</th><th>Price</th><th>Basis</th><th>Priority</th></tr></thead>
+    <tbody id="ruleRows">
+    {% for r in rules %}{{ rule_row(loop.index0, r) }}{% endfor %}
+    </tbody>
+  </table>
+</form>
+<template id="ruleRowTemplate">{{ rule_row('__i__') }}</template>
 
 <form method="get" action="/api/price-test" class="panel price-test" id="pricetest">
   <label>Test a name <input name="q" value="{{ sample }}" placeholder="pork chorizo sausage"></label>
@@ -28,23 +40,45 @@
   <span id="priceresult" class="muted"></span>
 </form>
 
-<h2>Edit pricing.yaml</h2>
+<h2>Edit pricing.yaml directly</h2>
 {% if error %}<div class="flash">{{ error }}</div>{% endif %}
 <form method="post" action="/prices/save" class="panel">
   <textarea name="text" rows="18" class="yaml-editor" spellcheck="false">{{ text }}</textarea>
-  <div class="row" style="margin-top:.7rem"><button class="primary">Save rules</button>
+  <div class="row" style="margin-top:.7rem"><button class="primary">Save YAML</button>
     <span class="muted small">Invalid YAML or rules are rejected before anything is written.</span></div>
 </form>
 {% endblock %}
 {% block scripts %}
 <script>
-document.getElementById("pricetest").addEventListener("submit", async (ev) => {
-  ev.preventDefault();
-  const q = new FormData(ev.target).get("q");
-  const res = await fetch("/api/price-test?q=" + encodeURIComponent(q));
-  const j = await res.json();
-  document.getElementById("priceresult").textContent =
-    j.rule ? `${j.label} (${j.rule}) · total ${j.total}` : "no match";
-});
+(() => {
+  const body = document.getElementById("ruleRows");
+  const template = document.getElementById("ruleRowTemplate");
+  function addRow(copyFrom) {
+    const row = template.content.firstElementChild.cloneNode(true);
+    row.innerHTML = row.innerHTML.replaceAll("__i__", String(body.children.length));
+    if (copyFrom) {
+      const from = Array.from(copyFrom.querySelectorAll("input, select"));
+      const to = Array.from(row.querySelectorAll("input, select"));
+      from.forEach((source, i) => { if (to[i]) to[i].value = source.value; });
+    }
+    body.appendChild(row);
+    row.querySelector("input").focus();
+  }
+  document.getElementById("addrule").addEventListener("click", () => addRow());
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter" || !ev.target.matches("#ruleRows input")) return;
+    ev.preventDefault();
+    addRow(ev.shiftKey ? null : ev.target.closest("tr"));
+  });
+
+  document.getElementById("pricetest").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const q = new FormData(ev.target).get("q");
+    const res = await fetch("/api/price-test?q=" + encodeURIComponent(q));
+    const j = await res.json();
+    document.getElementById("priceresult").textContent =
+      j.rule ? `${j.label} (${j.rule}) · total ${j.total}` : "no match";
+  });
+})();
 </script>
 {% endblock %}

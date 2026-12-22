@@ -97,7 +97,7 @@ def test_inventory_browse_mode_and_cart_checkout(app, root):
     browse = app.dispatch("GET", "/inventory", {}, Form({}))
     assert "cart-cell" in browse and "cart-minus" in browse and "cart-plus" in browse
     assert "5\u00d7</span> 1lb" in browse
-    assert "$6.50/lb" in browse and "($32.50/ea)" in browse
+    assert "$6.50/lb" in browse and "($6.50/ea)" in browse
     assert "item-detail" in browse and ">CART<" not in browse and ">SIZE<" not in browse
     assert ">Taken<" not in browse and ">Remaining<" not in browse
     with pytest.raises(Redirect) as r:
@@ -331,6 +331,7 @@ def test_status_stages(app, root):
 def test_pricing_ui(app, root):
     page = app.dispatch("GET", "/prices", {}, Form({}))
     assert "pricing.yaml" in page and "pork-sausage" in page and "name=\"text\"" in page
+    assert 'name="r0_match"' in page and 'name="r0_price"' in page
 
     ctype, raw = app.dispatch("GET", "/api/price-test", {"q": "Pork Chorizo Sausage"}, Form({}))
     assert ctype == "application/json"
@@ -340,6 +341,15 @@ def test_pricing_ui(app, root):
     with pytest.raises(Redirect):
         app.dispatch("POST", "/prices/save", {}, Form({"text": [good]}))
     assert "price: 1" in (root / "pricing.yaml").read_text(encoding="utf-8")
+
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/prices/save-table", {}, Form({
+            "r0_id": ["sausage"], "r0_match": ["pork & sausage"],
+            "r0_price": ["3.25"], "r0_basis": ["lb"], "r0_priority": ["5"],
+            "r1_id": ["default"], "r1_match": ["*"], "r1_price": ["0"],
+            "r1_basis": ["lb"], "r1_priority": ["999"]}))
+    text = (root / "pricing.yaml").read_text(encoding="utf-8")
+    assert "sausage" in text and "3.25" in text
 
     bad = "rules:\n  - id: x\n    match: 'regex:['\n    price: 1\n"
     result = app.dispatch("POST", "/prices/save", {}, Form({"text": [bad]}))
