@@ -15,6 +15,7 @@ details.inv-group { margin: 0 0 10px; border: 1px solid #ccc; border-radius: 5px
 details.inv-group > summary { padding: 8px 10px; font-weight: bold; cursor: pointer; }
 details.inv-group[open] > summary { border-bottom: 1px solid #ddd; }
 details.inv-group span { color: #666; font-weight: normal; }
+details.inv-group .price-unspecified { color: #c0392b; font-weight: bold; }
 table { width: 100%; border-collapse: collapse; }
 th, td { border: 1px solid #bbb; padding: 4px 6px; text-align: left; vertical-align: top; }
 th { background: #eee; font-size: 10px; text-transform: uppercase; }
@@ -30,7 +31,10 @@ td.num, th.num { text-align: right; }
 </div>
 {% for g in groups %}
 <details class="inv-group" data-search="{{ g.search }}">
-  <summary>{{ g.name }} <span>{{ g.total|round(2) }} {{ unit }}</span></summary>
+  {% set section_price = prices[g.rows[0][1].id] %}
+  <summary>{{ g.name }} <span>{{ g.total|round(2) }} {{ unit }} ·
+    {% if section_price.unit > 0 %}{{ section_price.label }}
+    {% else %}<span class="price-unspecified">price unspecified</span>{% endif %}</span></summary>
   <table>
     <thead><tr><th>Line</th><th class="num">Size ({{ unit }})</th><th class="num">Qty</th>
       <th class="num">Total ({{ unit }})</th><th class="num">Unit price</th><th class="num">Value</th>

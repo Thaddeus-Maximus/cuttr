@@ -185,7 +185,10 @@ def inventory_pdf(items, cfg, pricing=None) -> bytes:
              Spacer(1, 8)]
     for name, rows in groups.items():
         total = sum(i.total for i in rows)
-        story.append(Paragraph(f"<b>{escape(name)}</b> — {fmt_num(total)} {cfg.unit}",
+        first_price = pricing.resolve(rows[0]) if pricing else None
+        price_text = (first_price.label if first_price and first_price.unit > 0
+                      else '<font color="#c0392b">price unspecified</font>')
+        story.append(Paragraph(f"<b>{escape(name)}</b> — {fmt_num(total)} {cfg.unit} · {price_text}",
                                ParagraphStyle("group", fontName="Helvetica-Bold", fontSize=10, leading=13)))
         story.append(Spacer(1, 3))
         data = [[Paragraph(cell_text(h), _HEAD) for h in

@@ -95,6 +95,7 @@ table.inv-add-table input, table.inv-add-table textarea { width: 100%; }
 }
 .browse-btn:hover { background: var(--soft); }
 .browse-btn span { margin-left: .3rem; }
+.price-unspecified { color: #c0392b; font-weight: 650; }
 .inv-search-bar { margin: 1rem 0 .5rem; display: flex; gap: .7rem; align-items: center; }
 .inv-search-bar input { flex: 1; max-width: 32rem; padding: .5rem .7rem; font: inherit; border: 1px solid #aaa; border-radius: 6px; }
 details.inv-group { margin: .4rem 0; border: 1px solid var(--line); border-radius: 6px; background: #fff; }

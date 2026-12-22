@@ -97,6 +97,7 @@ def test_inventory_browse_mode_and_cart_checkout(app, root):
     browse = app.dispatch("GET", "/inventory", {}, Form({}))
     assert "cart-cell" in browse and "cart-minus" in browse and "cart-plus" in browse
     assert "5\u00d7</span> 1lb" in browse
+    assert "$6.50/lb" in browse and "($32.50/ea)" in browse
     assert "item-detail" in browse and ">CART<" not in browse and ">SIZE<" not in browse
     assert ">Taken<" not in browse and ">Remaining<" not in browse
     with pytest.raises(Redirect) as r:
@@ -223,7 +224,11 @@ def test_auth_gates_admin_pages(app):
     with pytest.raises(Redirect) as r:
         app.dispatch("GET", "/cutsheets", {}, Form({}))
     assert r.value.url.startswith("/login")
-    assert "No inventory items yet" in app.dispatch("GET", "/", {}, Form({}))
+    public = app.dispatch("GET", "/", {}, Form({}))
+    assert "No inventory items yet" in public
+    desktop = public.split('class="desktop-nav"')[1].split("</nav>")[0]
+    assert "Cutsheets" not in desktop and "Lint" not in desktop
+    assert "Orders" in desktop and "Log in" in desktop
     assert "Just browsing" in app.dispatch("GET", "/login", {}, Form({}))
 
     assert "No inventory items yet" in app.dispatch("GET", "/inventory", {}, Form({}))

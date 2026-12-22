@@ -13,13 +13,15 @@
 <header class="top">
   <a class="brand" href="/inventory">cuttr</a>
   <nav class="desktop-nav">
-    <a href="/cutsheets" data-match="/cutsheets">Cutsheets</a>
     <a href="/inventory">Inventory</a>
     <a href="/cart">Cart{% set c = app.cart_count() %}{% if c %} <span class="badge status">{{ c }}</span>{% endif %}</a>
     <a href="/orders">Orders</a>
-    {% if is_admin() %}<a href="/prices">Pricing</a>{% endif %}
+    {% if is_admin() %}
+    <a href="/cutsheets">Cutsheets</a>
+    <a href="/prices">Pricing</a>
     <a href="/lint">Lint{% set n = app.warning_count() %}{% if n %} <span class="lintcount">{{ n }}</span>{% endif %}</a>
-    {% if is_admin() %}<a href="/logout">Log out</a>{% else %}<a href="/login">Log in</a>{% endif %}
+    <a href="/logout">Log out</a>
+    {% else %}<a href="/login">Log in</a>{% endif %}
   </nav>
   <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Open navigation"
     aria-expanded="false" aria-controls="sidebar">☰</button>
@@ -42,14 +44,14 @@
     <a href="/inventory">Inventory</a>
     <a href="/cart">Cart{% if c %} <span class="badge status">{{ c }}</span>{% endif %}</a>
     <a href="/orders">Orders</a>
-    {% if is_admin() %}<a href="/prices">Pricing</a>{% endif %}
-    <a href="/cutsheets">Cutsheets</a>
     {% if is_admin() %}
+    <a href="/cutsheets">Cutsheets</a>
     <a href="/create">New cutsheet</a>
     <a href="/inventory?mode=edit">Edit inventory</a>
-    {%- endif %}
+    <a href="/prices">Pricing</a>
     <a href="/lint">Lint{% if n %} <span class="lintcount">{{ n }}</span>{% endif %}</a>
-    {% if is_admin() %}<a href="/logout">Log out</a>{% else %}<a href="/login">Log in</a>{% endif %}
+    <a href="/logout">Log out</a>
+    {% else %}<a href="/login">Log in</a>{% endif %}
   </nav>
 </aside>
 <script src="{{ static('app.js') }}"></script>
