@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 from . import config, frontmatter, inventory as inv_mod, orders as ord_mod, pdf as pdf_mod, pricing as pricing_mod
@@ -80,6 +81,12 @@ class Cuttr:
             raise WriteError(f"no cutsheet for {eid!r}")
         sheets_mod.save(self.root, self.cfg, s, form)
         self.index.refresh(force=True)
+
+    def current_inventory(self) -> list[InventoryItem]:
+        """Displayed stock = permanent inventory minus ordered quantities."""
+        taken = self.taken()
+        return [replace(i, count=max(0, i.count - taken.get(i.id, 0)))
+                for i in self.inventory()]
 
     def price_for(self, item):
         return self.pricing.resolve(item)
@@ -196,7 +203,7 @@ class Cuttr:
         frontmatter.write(path, data, body)
 
     def inventory_pdf(self) -> bytes:
-        return pdf_mod.inventory_pdf(self.inventory(), self.cfg, self.pricing)
+        return pdf_mod.inventory_pdf(self.current_inventory(), self.cfg, self.pricing)
 
     def orders_pdf(self, ids: list[str]) -> bytes:
         selected = [o for o in self.orders() if o.id in ids]

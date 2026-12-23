@@ -347,7 +347,8 @@ class App:
             self.farm.update_order(oid, sub)
         raise Redirect("/orders")
 
-    def _inventory_groups(self, items):
+    def _inventory_groups(self, items, taken=None):
+        taken = taken or {}
         groups, n = [], 0
         for it in items:
             if not groups or groups[-1]["key"] != it.name.casefold():
@@ -356,7 +357,8 @@ class App:
             n += 1
         for g in groups:
             g["search"] = " ".join([g["name"]] + [f"{i.source} {i.notes} {i.cut or ''}" for _, i in g["rows"]]).casefold()
-            g["total"] = sum(i.total for _, i in g["rows"])
+            g["total"] = sum((i.size or 0) * (i.count - taken.get(i.id, 0))
+                             for _, i in g["rows"])
         return groups
 
     def r_prices(self, query, **_):
@@ -397,7 +399,8 @@ class App:
             "total": price.total_label}).encode())
 
     def r_inventory_export(self, fmt, **_):
-        items = sorted(self.farm.inventory(), key=lambda i: (i.name.casefold(), i.size or 0))
+        items = sorted(self.farm.current_inventory(),
+                       key=lambda i: (i.name.casefold(), i.size or 0))
         name = "inventory." + fmt
         if fmt == "pdf":
             return ("application/pdf", self.farm.inventory_pdf(),
@@ -409,11 +412,12 @@ class App:
                 {"Content-Disposition": f'attachment; filename="{name}"'})
 
     def r_inventory(self, query, **_):
+        taken = self.farm.taken()
         items = sorted(self.farm.inventory(), key=lambda i: (i.name.casefold(), i.size or 0))
-        groups = self._inventory_groups(items)
+        groups = self._inventory_groups(items, None if query.get("mode") == "edit" else taken)
         return self.page("inventory.html", items=items, groups=groups,
                          prices={i.id: self.farm.price_for(i) for i in items},
-                         cart=self.farm.cart(), taken=self.farm.taken(),
+                         cart=self.farm.cart(), taken=taken,
                          edit=query.get("mode") == "edit", unit=self.farm.config.unit)
 
     def _new_inventory_rows(self, form) -> list[dict]:

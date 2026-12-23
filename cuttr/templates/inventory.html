@@ -89,7 +89,8 @@
     <tbody>
     {% for idx, it in g.rows %}
     {% set in_cart = cart.get(it.id, 0) %}
-    {% set available = it.count - taken.get(it.id, 0) %}
+    {% set t = taken.get(it.id, 0) %}
+    {% set available = it.count - t %}
     <tr>
       <td class="cart-cell" data-cart-id="{{ it.id }}" data-available="{{ available }}">
         <div class="cart-controls">
@@ -98,7 +99,8 @@
           <button type="button" class="cart-plus {% if in_cart >= available %}off{% endif %}" aria-label="add one">+</button>
         </div>
       </td>
-      <td class="item-detail"><span class="muted">{{ it.count }}×</span> {{ app.num(it.size) }}{{ unit }}
+      <td class="item-detail"><span class="muted">{{ available }}×</span> {{ app.num(it.size) }}{{ unit }}
+        {% if t %}<span class="muted small">({{ it.count }} − {{ t }})</span>{% endif %}
         {% if prices[it.id].unit > 0 %}<span class="muted">· ({{ prices[it.id].each_label }}/ea)</span>{% endif %}</td>
       <td>{{ it.source }}{% if it.cut %} / cut {{ it.cut }}{% endif %}</td>
       <td>{{ it.notes }}</td>

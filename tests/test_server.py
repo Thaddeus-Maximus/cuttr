@@ -147,6 +147,9 @@ def test_inventory_browse_mode_and_cart_checkout(app, root):
     assert (root / "orders" / f"{oid}.md").is_file()
     assert app.farm.cart() == {}
     assert app.farm.remaining(eid) == 3
+    after = app.dispatch("GET", "/inventory", {}, Form({}))
+    assert "3\u00d7</span> 1lb" in after and "(5 − 2)" in after
+    assert "3 lb ·" in after
 
     assert oid in app.dispatch("GET", "/orders", {}, Form({}))
     detail = app.dispatch("GET", f"/orders/{oid}", {}, Form({}))
