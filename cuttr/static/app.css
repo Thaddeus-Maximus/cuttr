@@ -113,6 +113,7 @@ table.invlist th:nth-child(6) { width: 10%; }
 table.invlist th:nth-child(7) { width: 22%; }
 table.invlist th:nth-child(8) { width: 6%; }
 .tablewrap table.invlist.browse { min-width: 520px; }
+.tablewrap table.orderlist { min-width: 760px; }
 table.orderlist { width: 100%; border-collapse: collapse; table-layout: fixed; }
 table.orderlist th, table.orderlist td { padding: .4rem; vertical-align: top; }
 table.orderlist th { background: var(--soft); text-align: left; font-size: .82rem; text-transform: uppercase; }
