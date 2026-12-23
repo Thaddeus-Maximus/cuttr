@@ -7,5 +7,8 @@
 - [x] want to be able to attach pdf scans of butchers' actual cut sheets
 - [x] default view should be inventory. inventory-first.
 - [x] no "new cutsheet" on top bar
+- [ ] inventory edit should get a new name probably
+- [ ] inventory edit shows only the "baseline" inventory - that is, how much we ever had. minus orders = on hand inventory. in the inventory edit we need to see both and have a good way to make adjustments. patches are the best way (like slimpdm does it) so we have records. I guess we'd want additions, subtractions, and overwrites
+- [ ] 
 # Bugs
 - [x] pdf doesnt render newlines in tables
