@@ -155,6 +155,7 @@ def test_inventory_browse_mode_and_cart_checkout(app, root):
     assert oid in app.dispatch("GET", "/orders", {}, Form({}))
     detail = app.dispatch("GET", f"/orders/{oid}", {}, Form({}))
     assert "Butcher order" in detail and "Neighbour" in detail and "Pork Sausage" in detail
+    assert "$6.5/lb" in detail
     line = app.farm.orders()[0].lines[0]
     assert line.unit_price == 6.5 and line.price_rule == "pork-sausage"
     assert line.line_total == 13.0     # 2 packs at $6.50/lb, not the full 5-pack line

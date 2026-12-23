@@ -17,7 +17,7 @@
   <tr>
     <td>{{ l.name }}</td><td>{{ app.num(l.size) }} {{ l.unit }}</td>
     <td class="num">{{ l.count }}</td>
-    <td>{{ app.num(l.unit_price) }} {{ l.basis }}{% if l.price_rule %} <span class="muted">({{ l.price_rule }})</span>{% endif %}</td>
+    <td>{% if l.unit_price is not none %}${{ app.num(l.unit_price) }}/{{ l.basis }}{% endif %}{% if l.price_rule %} <span class="muted">({{ l.price_rule }})</span>{% endif %}</td>
     <td>${{ app.num(l.line_total) }}</td>
     <td>{{ l.source }}{% if l.cut %} / cut {{ l.cut }}{% endif %}</td>
   </tr>
