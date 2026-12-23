@@ -135,6 +135,7 @@ def test_inventory_browse_mode_and_cart_checkout(app, root):
     cart = app.dispatch("GET", "/cart", {}, Form({}))
     assert "Pork Sausage" in cart and "cart-cell" in cart and "cart-remove" in cart
     assert "$6.50/lb" in cart
+    assert 'type="date" name="date"' in cart
     assert 'value="2"' in cart
 
     with pytest.raises(WriteError):
@@ -148,7 +149,7 @@ def test_inventory_browse_mode_and_cart_checkout(app, root):
     assert app.farm.cart() == {}
     assert app.farm.remaining(eid) == 3
     after = app.dispatch("GET", "/inventory", {}, Form({}))
-    assert "3\u00d7</span> 1lb" in after and "(5 − 2)" in after
+    assert "3\u00d7</span> 1lb" in after and "(5 − 2)" not in after
     assert "3 lb ·" in after
 
     assert oid in app.dispatch("GET", "/orders", {}, Form({}))
@@ -156,6 +157,9 @@ def test_inventory_browse_mode_and_cart_checkout(app, root):
     assert "Butcher order" in detail and "Neighbour" in detail and "Pork Sausage" in detail
     line = app.farm.orders()[0].lines[0]
     assert line.unit_price == 6.5 and line.price_rule == "pork-sausage"
+    assert line.line_total == 13.0     # 2 packs at $6.50/lb, not the full 5-pack line
+    from datetime import date
+    assert app.farm.orders()[0].date == date.today().isoformat()
 
 
 def test_inventory_crud_and_from_cut(app, root):
@@ -331,6 +335,19 @@ def test_status_stages(app, root):
     assert app.warning_count() == 0      # missing weights are info-only
     with pytest.raises(WriteError):
         app.dispatch("POST", "/status/hog-status", {}, Form({"status": ["nope"]}))
+
+
+def test_zero_remaining_hidden_in_browse_visible_in_edit(app, root):
+    eid = app.farm.add_inventory({"name": "Last Jowl End", "size": "0.26", "count": "1"})
+    app.farm.add_to_cart(eid, 1)
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/checkout", {}, Form({"description": ["Lunch"], "recipient": ["Thad"]}))
+
+    browse = app.dispatch("GET", "/inventory", {}, Form({}))
+    edit = app.dispatch("GET", "/inventory", {"mode": "edit"}, Form({}))
+    assert "Last Jowl End" not in browse
+    assert "Last Jowl End" in edit
+    assert "Last Jowl End" not in app.dispatch("GET", "/inventory/export/html", {}, Form({}))[1].decode("utf-8")
 
 
 def test_pricing_ui(app, root):

@@ -31,7 +31,7 @@
   <div class="row">
     <label>Description <input name="description" placeholder="e.g. butcher order" required></label>
     <label>To <input name="recipient" placeholder="who it's for" required></label>
-    <label>Date <input name="date" placeholder="optional"></label>
+    <label>Date <input type="date" name="date" value="{{ now().date().isoformat() }}"></label>
   </div>
   <div class="row" style="margin-top:.8rem"><button class="primary">Check out</button></div>
 </form>

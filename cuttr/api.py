@@ -85,8 +85,9 @@ class Cuttr:
     def current_inventory(self) -> list[InventoryItem]:
         """Displayed stock = permanent inventory minus ordered quantities."""
         taken = self.taken()
-        return [replace(i, count=max(0, i.count - taken.get(i.id, 0)))
-                for i in self.inventory()]
+        return [replace(i, count=i.count - taken.get(i.id, 0))
+                for i in self.inventory()
+                if i.count - taken.get(i.id, 0) > 0]
 
     def price_for(self, item):
         return self.pricing.resolve(item)
@@ -225,7 +226,7 @@ class Cuttr:
                 raise WriteError(f"only {self.remaining(eid)} of {item.name} available")
             if count <= 0:
                 continue
-            price = self.price_for(item)
+            price = self.price_for(replace(item, count=int(count)))
             lines.append(OrderLine(id=eid, name=item.name, size=item.size,
                                    count=int(count), unit=item.unit,
                                    source=item.source, cut=item.cut,

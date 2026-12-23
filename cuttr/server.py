@@ -290,7 +290,10 @@ class App:
         raise Redirect("/cart")
 
     def r_checkout(self, form, **_):
-        oid = self.farm.checkout(form)
+        values = dict(form)
+        if not values.get("date"):
+            values["date"] = datetime.now().date().isoformat()
+        oid = self.farm.checkout(values)
         raise Redirect(f"/orders/{oid}")
 
     def r_orders(self, **_):
@@ -413,12 +416,15 @@ class App:
 
     def r_inventory(self, query, **_):
         taken = self.farm.taken()
+        edit = query.get("mode") == "edit"
         items = sorted(self.farm.inventory(), key=lambda i: (i.name.casefold(), i.size or 0))
-        groups = self._inventory_groups(items, None if query.get("mode") == "edit" else taken)
+        if not edit:
+            items = [i for i in items if i.count - taken.get(i.id, 0) > 0]
+        groups = self._inventory_groups(items, None if edit else taken)
         return self.page("inventory.html", items=items, groups=groups,
                          prices={i.id: self.farm.price_for(i) for i in items},
                          cart=self.farm.cart(), taken=taken,
-                         edit=query.get("mode") == "edit", unit=self.farm.config.unit)
+                         edit=edit, unit=self.farm.config.unit)
 
     def _new_inventory_rows(self, form) -> list[dict]:
         fields = ("name", "size", "count", "source", "cut", "date", "notes", "unit")
