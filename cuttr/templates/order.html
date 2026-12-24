@@ -3,7 +3,11 @@
 {% block main %}
 <div class="titlebar">
   <h1>{{ order.id }}</h1>
-  <div class="actions"><a class="btn" href="/orders">All orders</a></div>
+  <div class="actions">
+    <a class="btn" href="/orders/{{ order.id|q }}/receipt">Receipt (HTML)</a>
+    <a class="btn primary" href="/orders/{{ order.id|q }}/receipt.pdf">Receipt (PDF)</a>
+    <a class="btn" href="/orders">All orders</a>
+  </div>
 </div>
 <dl class="props">
   <dt>Description</dt><dd>{{ order.description }}</dd>

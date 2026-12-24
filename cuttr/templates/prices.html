@@ -7,7 +7,10 @@
   <td><select name="r{{ i }}_basis">
     {% for b in ('lb', 'pack', 'each') %}<option value="{{ b }}" {% if r and r.basis == b %}selected{% endif %}>{{ b }}</option>{% endfor %}
   </select></td>
-  <td><input inputmode="numeric" name="r{{ i }}_priority" value="{{ r.priority if r else '100' }}"></td>
+  <td class="rule-move">
+    <button type="submit" name="move" value="up:{{ i }}" title="Move up">↑</button>
+    <button type="submit" name="move" value="down:{{ i }}" title="Move down">↓</button>
+  </td>
 </tr>
 {% endmacro %}
 {% block title %}Pricing{% endblock %}
@@ -16,7 +19,20 @@
   <h1>Pricing</h1>
   <div class="actions"><a class="btn" href="/inventory">Inventory</a></div>
 </div>
-<p class="muted small">Rules are matched case-insensitively, in priority order. The first match wins; your own `pricing.yaml` overrides the shipped defaults.</p>
+<p class="muted small">Rules are matched case-insensitively in the order shown. The first match wins; your own `pricing.yaml` overrides the shipped defaults.</p>
+
+<details class="panel match-help no-print">
+  <summary>How the <b>Match</b> column works</summary>
+  <p>Plain words must all appear in the item name, case-insensitively — so
+    <code>pork &amp; sausage</code> matches both “Pork Italian Sausage” and “Pork Chorizo Sausage”.</p>
+  <ul>
+    <li><code>&amp;</code> means all words (AND); plain space-separated words are AND'd too.</li>
+    <li><code>|</code> means either clause (OR), e.g. <code>pork &amp; chops | lamb &amp; chops</code>.</li>
+    <li><code>regex:…</code> runs an case-insensitive regular expression, e.g. <code>regex:^pork\b.*sausage</code>.</li>
+    <li><code>*</code> is the catch-all; put it last.</li>
+  </ul>
+  <p><b>Basis</b> is what the price is per: <code>lb</code>, <code>pack</code>, or <code>each</code>. Use ↑ / ↓ to reorder rules.</p>
+</details>
 
 <h2>Rules</h2>
 <form method="post" action="/prices/save-table" id="ruleform">
@@ -26,7 +42,7 @@
     <span class="muted small">Tab switches fields · Enter copies the row · Shift+Enter adds a blank row.</span>
   </div>
   <table class="inv-add-table">
-    <thead><tr><th>ID</th><th>Match</th><th>Price</th><th>Basis</th><th>Priority</th></tr></thead>
+    <thead><tr><th>ID</th><th>Match</th><th>Price</th><th>Basis</th><th>Order</th></tr></thead>
     <tbody id="ruleRows">
     {% for r in rules %}{{ rule_row(loop.index0, r) }}{% endfor %}
     </tbody>

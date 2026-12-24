@@ -26,4 +26,3 @@ rules:
     match: "*"
     price: 0
     basis: lb
-    priority: 999

@@ -283,6 +283,12 @@ def test_order_bulk_actions(app, root):
     ctype, data, headers = app.dispatch("POST", "/orders/pdf", {}, selection)
     assert ctype == "application/pdf" and data.startswith(b"%PDF")
 
+    receipt = app.dispatch("GET", f"/orders/{oid}/receipt", {}, Form({}))
+    assert "Receipt" in receipt and "Butcher order" in receipt and "$13.00" in receipt
+    ctype, data, headers = app.dispatch("GET", f"/orders/{oid}/receipt.pdf", {}, Form({}))
+    assert ctype == "application/pdf" and data.startswith(b"%PDF")
+    assert f'filename="{oid}-receipt.pdf"' in headers["Content-Disposition"]
+
     edit = app.dispatch("POST", "/orders/edit", {}, selection)
     assert f'name="{oid}_description"' in edit and f'name="{oid}_c0_name"' in edit
 
@@ -383,10 +389,34 @@ def test_zero_remaining_hidden_in_browse_visible_in_edit(app, root):
     assert "Last Jowl End" not in app.dispatch("GET", "/inventory/export/html", {}, Form({}))[1].decode("utf-8")
 
 
+def test_stay_signed_in(app):
+    app._local.admin = False
+    with pytest.raises(Redirect) as r:
+        app.dispatch("POST", "/login", {}, Form({
+            "username": ["admin"], "password": ["admin"], "stay": ["1"]}))
+    cookie = r.value.headers["Set-Cookie"]
+    assert "Max-Age=2592000" in cookie
+    token = cookie.split("cuttr_session=")[1].split(";")[0]
+
+    restarted = App(app.farm)      # new server instance, same data root
+    assert restarted.valid_session(token)
+    restarted._local.admin = True
+    assert "Inventory" in restarted.dispatch("GET", "/", {}, Form({}))
+
+    with pytest.raises(Redirect):
+        app.dispatch("GET", "/logout", {}, Form({}))
+    after_logout = App(app.farm)
+    assert not after_logout.valid_session(token)
+    after_logout._local.admin = False
+    with pytest.raises(Redirect):
+        after_logout.dispatch("GET", "/inventory", {}, Form({}))
+
+
 def test_pricing_ui(app, root):
     page = app.dispatch("GET", "/prices", {}, Form({}))
     assert "pricing.yaml" in page and "pork-sausage" in page and "name=\"text\"" in page
     assert 'name="r0_match"' in page and 'name="r0_price"' in page
+    assert "How the" in page and "Match" in page and 'name="move"' in page
 
     ctype, raw = app.dispatch("GET", "/api/price-test", {"q": "Pork Chorizo Sausage"}, Form({}))
     assert ctype == "application/json"
@@ -400,11 +430,16 @@ def test_pricing_ui(app, root):
     with pytest.raises(Redirect):
         app.dispatch("POST", "/prices/save-table", {}, Form({
             "r0_id": ["sausage"], "r0_match": ["pork & sausage"],
-            "r0_price": ["3.25"], "r0_basis": ["lb"], "r0_priority": ["5"],
+            "r0_price": ["3.25"], "r0_basis": ["lb"],
             "r1_id": ["default"], "r1_match": ["*"], "r1_price": ["0"],
-            "r1_basis": ["lb"], "r1_priority": ["999"]}))
+            "r1_basis": ["lb"]}))
     text = (root / "pricing.yaml").read_text(encoding="utf-8")
     assert "sausage" in text and "3.25" in text
+
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/prices/save-table", {}, Form({"move": ["down:0"]}))
+    lines = (root / "pricing.yaml").read_text(encoding="utf-8").splitlines()
+    assert lines.index("- id: default") < lines.index("- id: sausage")
 
     bad = "rules:\n  - id: x\n    match: 'regex:['\n    price: 1\n"
     result = app.dispatch("POST", "/prices/save", {}, Form({"text": [bad]}))

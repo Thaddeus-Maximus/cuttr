@@ -1,6 +1,7 @@
 """`cuttr server`: stdlib HTTP server + Jinja2 templates."""
 from __future__ import annotations
 
+import hashlib
 import hmac
 import json
 import mimetypes
@@ -17,10 +18,10 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from jinja2 import Environment, PackageLoader, select_autoescape
 
-from . import render
+from . import pdf as pdf_mod, render
 from .api import Cuttr
 from .model import number
-from .paths import under
+from .paths import atomic_write, under
 from . import pricing as pricing_mod
 from .pricing import PricingError
 from .writes import WriteError
@@ -47,13 +48,37 @@ class App:
         self.farm = farm
         self.lock = farm.index.lock
         self.session_token = secrets.token_urlsafe(24)
+        self.secret_path = farm.root / ".cuttr-session-secret"
         self._local = threading.local()
+        self._secret = self._load_secret()
         self.env = Environment(loader=PackageLoader("cuttr", "templates"),
                                autoescape=select_autoescape(["html"]), trim_blocks=True,
                                lstrip_blocks=True, extensions=["jinja2.ext.do"])
         self.env.globals.update(app=self, is_admin=lambda: self.is_admin(), now=datetime.now,
                                 inline=render.inline, static=self.static_url)
         self.env.filters.update(q=lambda s: quote(str(s)))
+
+    def _load_secret(self) -> str:
+        if self.secret_path.is_file():
+            return self.secret_path.read_text(encoding="utf-8").strip()
+        secret = secrets.token_hex(32)
+        atomic_write(self.secret_path, secret + "\n")
+        return secret
+
+    def persistent_token(self) -> str:
+        token = secrets.token_urlsafe(24)
+        sig = hmac.new(self._secret.encode(), token.encode(), hashlib.sha256).hexdigest()
+        return f"p.{token}.{sig}"
+
+    def valid_session(self, value: str) -> bool:
+        if hmac.compare_digest(value, self.session_token):
+            return True
+        if value.startswith("p."):
+            parts = value.split(".")
+            if len(parts) == 3:
+                sig = hmac.new(self._secret.encode(), parts[1].encode(), hashlib.sha256).hexdigest()
+                return hmac.compare_digest(parts[2], sig)
+        return False
 
     @staticmethod
     def static_url(rel: str) -> str:
@@ -103,6 +128,8 @@ class App:
         ("POST", r"/cart/remove/(?P<eid>[^/]+)", "cart_remove"),
         ("POST", r"/cart", "cart_save"),
         ("POST", r"/checkout", "checkout"),
+        ("GET", r"/orders/(?P<oid>[^/]+)/receipt\.pdf", "order_receipt_pdf"),
+        ("GET", r"/orders/(?P<oid>[^/]+)/receipt", "order_receipt"),
         ("GET", r"/orders/(?P<oid>[^/]+)", "order"),
         ("GET", r"/orders", "orders"),
         ("POST", r"/orders/pdf", "orders_pdf"),
@@ -321,12 +348,18 @@ class App:
             target = "/"
         if ok:
             self._local.admin = True
+            if form.get("stay"):
+                value, extra = self.persistent_token(), "; Max-Age=2592000"
+            else:
+                value, extra = self.session_token, ""
             raise Redirect(target, headers={
-                "Set-Cookie": f"cuttr_session={self.session_token}; Path=/; HttpOnly; SameSite=Lax"})
+                "Set-Cookie": f"cuttr_session={value}; Path=/; HttpOnly; SameSite=Lax{extra}"})
         return self.page("login.html", next=target, error="Wrong username or password")
 
     def r_logout(self, **_):
         self._local.admin = False
+        self._secret = secrets.token_hex(32)
+        atomic_write(self.secret_path, self._secret + "\n")
         raise Redirect("/login", headers={
             "Set-Cookie": "cuttr_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"})
 
@@ -385,9 +418,18 @@ class App:
         while f"r{i}_match" in form:
             rows.append({
                 "id": form.get(f"r{i}_id", ""), "match": form.get(f"r{i}_match", ""),
-                "price": form.get(f"r{i}_price", ""), "basis": form.get(f"r{i}_basis", "lb"),
-                "priority": form.get(f"r{i}_priority", "100")})
+                "price": form.get(f"r{i}_price", ""), "basis": form.get(f"r{i}_basis", "lb")})
             i += 1
+        move = form.get("move", "")
+        if move and not rows:
+            rows = [{"id": r.id, "match": r.match, "price": str(r.price), "basis": r.basis}
+                    for r in self.farm.pricing.rules]
+        if move:
+            direction, raw_idx = move.split(":", 1)
+            idx = int(raw_idx)
+            j = idx + (-1 if direction == "up" else 1)
+            if 0 <= j < len(rows):
+                rows[idx], rows[j] = rows[j], rows[idx]
         try:
             self.farm.save_pricing(pricing_mod.to_yaml(rows))
         except (PricingError, ValueError) as exc:
@@ -402,6 +444,22 @@ class App:
         return ("application/json", json.dumps({
             "rule": price.rule_id, "label": price.label,
             "total": price.total_label}).encode())
+
+    def _find_order(self, oid):
+        order = next((o for o in self.farm.orders() if o.id == oid), None)
+        if order is None:
+            raise NotFound()
+        return order
+
+    def r_order_receipt(self, oid, **_):
+        order = self._find_order(oid)
+        total = sum(l.line_total or 0 for l in order.lines)
+        return self.page("receipt.html", order=order, total=f"${total:,.2f}")
+
+    def r_order_receipt_pdf(self, oid, **_):
+        order = self._find_order(oid)
+        return ("application/pdf", pdf_mod.order_receipt_pdf(order, self.farm.config),
+                {"Content-Disposition": f'attachment; filename="{order.id}-receipt.pdf"'})
 
     def r_inventory_export(self, fmt, **_):
         items = sorted(self.farm.current_inventory(),
@@ -624,8 +682,7 @@ def make_handler(app: App):
                 cookie = SimpleCookie()
                 cookie.load(self.headers.get("Cookie", ""))
                 token = cookie.get("cuttr_session")
-                app._local.admin = bool(token and hmac.compare_digest(
-                    token.value, app.session_token))
+                app._local.admin = bool(token and app.valid_session(token.value))
                 form = Form({})
                 if method == "POST":
                     if not self._same_origin():

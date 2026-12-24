@@ -7,8 +7,11 @@
 - [x] want to be able to attach pdf scans of butchers' actual cut sheets
 - [x] default view should be inventory. inventory-first.
 - [x] no "new cutsheet" on top bar
-- [ ] inventory edit should get a new name probably
-- [ ] inventory edit shows only the "baseline" inventory - that is, how much we ever had. minus orders = on hand inventory. in the inventory edit we need to see both and have a good way to make adjustments. patches are the best way (like slimpdm does it) so we have records. I guess we'd want additions, subtractions, and overwrites
-- [ ] invoicing / receipt generation of an order
-- [ ] add an explainer on the "match" column in pricing
-- [ ] instead of having priority on the pricing, just have an or
+- [x] inventory edit should get a new name probably
+- [x] inventory edit shows only the "baseline" inventory - that is, how much we ever had. minus orders = on hand inventory. in the inventory edit we need to see both and have a good way to make adjustments. patches are the best way (like slimpdm does it) so we have records. I guess we'd want additions, subtractions, and overwrites
+- [x] invoicing / receipt generation of an order
+- [x] add an explainer on the "match" column in pricing
+- [x] instead of having priority on the pricing, just have an order; allow fields to be reordered
+- [x] stay signed in
+# Bugs
+- [x] pdf doesnt render newlines in tables

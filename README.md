@@ -32,7 +32,8 @@ butcher's actual cut sheet (`attachments/` in the data root).
 `pricing.yaml`. Rules match item names case-insensitively in priority order;
 `pork & sausage` catches both "Pork Italian Sausage" and "Pork Chorizo
 Sausage". `|` is OR, `regex:` is an escape hatch, and `*` is the catch-all.
-Prices use `Decimal`, with `basis: lb | pack | each`. Resolved prices show on
+Rules are matched in file order (reorder with ↑ / ↓ on `/prices`); priority is
+gone. Prices use `Decimal`, with `basis: lb | pack | each`. Resolved prices show on
 inventory lines, the cart (with line values and checkout total), orders and the
 HTML/PDF exports. Checkout snapshots unit price, rule and line total into the
 order so later rule changes don't alter old orders.
@@ -41,8 +42,12 @@ order so later rule changes don't alter old orders.
 
 `admin` / `admin` (overridable with `admin_user` / `admin_password` in
 `cuttr.yaml`) unlocks editing, cutsheets and bulk actions. Everyone else can
-browse inventory, add to cart, check out and view orders. Sessions are a cookie
-held in memory, so they expire when the service restarts.
+browse inventory, add to cart, check out and view orders. Sessions are a cookie; "Stay signed in" stores a 30-day signed token backed by
+`.cuttr-session-secret` in the data root, so it survives restarts. Logout
+rotates that secret.
+
+Each order has printable HTML and PDF receipts at
+`/orders/<id>/receipt` and `/orders/<id>/receipt.pdf`.
 
 ## Taking stock (cart + orders)
 

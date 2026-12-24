@@ -25,7 +25,6 @@ class Rule:
     match: str
     price: Decimal
     basis: str
-    priority: int = 100
 
     def matches(self, name: str) -> bool:
         text = self.match.strip()
@@ -71,8 +70,7 @@ def to_yaml(rows: list[dict]) -> str:
     data = CommentedMap()
     data["rules"] = CommentedSeq([
         CommentedMap([("id", r.get("id", "")), ("match", r.get("match", "")),
-                      ("price", r.get("price", "")), ("basis", r.get("basis", "lb")),
-                      ("priority", int(r.get("priority") or 100))])
+                      ("price", r.get("price", "")), ("basis", r.get("basis", "lb"))])
         for r in rows])
     buf = io.StringIO()
     YAML().dump(data, buf)
@@ -117,14 +115,14 @@ class Pricing:
             if basis not in ("lb", "pack", "each"):
                 raise PricingError(f"rule {rid}: unknown basis {basis!r}")
             match = str(raw.get("match") or "")
-            rule = Rule(rid, match, price, basis, int(raw.get("priority", 100)))
+            rule = Rule(rid, match, price, basis)
             if match.startswith("regex:"):
                 try:
                     re.compile(match[6:], re.IGNORECASE)
                 except re.error as exc:
                     raise PricingError(f"rule {rid}: bad regex: {exc}") from exc
-            rules.append((i, rule))
-        return [rule for _, rule in sorted(rules, key=lambda pair: (pair[1].priority, pair[0]))]
+            rules.append(rule)
+        return rules
 
     def save(self, text: str) -> None:
         self.rules = self._parse(text)   # validate before writing

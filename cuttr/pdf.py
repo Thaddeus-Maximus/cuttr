@@ -175,6 +175,41 @@ def build(sheet, cfg, definition: dict) -> bytes:
     return buf.getvalue()
 
 
+def order_receipt_pdf(order, cfg) -> bytes:
+    buf = io.BytesIO()
+    story = [Paragraph("Receipt", ParagraphStyle("title", fontName="Helvetica-Bold",
+                                                 fontSize=18, leading=22)),
+             Spacer(1, 6),
+             Paragraph(f"<b>{escape(order.description or 'Order')}</b>",
+                       ParagraphStyle("sub", fontName="Helvetica-Bold", fontSize=12, leading=16)),
+             Paragraph(f"To: {escape(order.recipient or '-')} &nbsp;&nbsp; "
+                       f"Date: {escape(order.date or '-')} &nbsp;&nbsp; Order: {escape(order.id)}",
+                       ParagraphStyle("w", fontName="Helvetica", fontSize=9)),
+             Spacer(1, 10)]
+    rows = [[Paragraph(cell_text(h), _HEAD) for h in
+             ("Item", "Size", "Qty", "Unit price", "Total")]]
+    for l in order.lines:
+        rows.append([Paragraph(cell_text(v), _CELL) for v in (
+            l.name, f"{fmt_num(l.size)} {l.unit}", str(l.count),
+            (f"${fmt_num(l.unit_price)}/{l.basis}" if l.unit_price is not None else ""),
+            f"${fmt_num(l.line_total)}" if l.line_total is not None else "")])
+    t = Table(rows, colWidths=[190, 70, 45, 95, 90], repeatRows=1, hAlign="LEFT")
+    t.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#222222")),
+        ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#888888")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 3), ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+        ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+    ]))
+    story.append(KeepTogether(t))
+    total = sum(l.line_total or 0 for l in order.lines)
+    story.append(Spacer(1, 8))
+    story.append(Paragraph(f"<b>Total: ${total:,.2f}</b>",
+                           ParagraphStyle("total", fontName="Helvetica-Bold", fontSize=12, leading=16)))
+    _doc(buf, f"Receipt {order.id}").build(story)
+    return buf.getvalue()
+
+
 def inventory_pdf(items, cfg, pricing=None) -> bytes:
     buf = io.BytesIO()
     groups: dict[str, list] = {}

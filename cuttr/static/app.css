@@ -81,6 +81,11 @@ table.inv-add-table select { padding: .3rem; border: 1px solid #aaa; border-radi
 .attachments ul { margin: .3rem 0 0; padding-left: 1.2rem; }
 .attachform { margin: 0 0 1rem; }
 .attachform label { display: block; font-weight: 650; margin-bottom: .4rem; }
+.match-help { margin: 0 0 1rem; }
+.match-help summary { cursor: pointer; font-weight: 650; }
+.match-help ul { margin: .4rem 0; padding-left: 1.3rem; }
+.rule-move { display: flex; gap: .25rem; }
+.rule-move button { padding: .15rem .45rem; }
 .yaml-editor { width: 100%; font: 13px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; padding: .7rem; border: 1px solid #aaa; border-radius: 5px; }
 .price-test { margin: 1rem 0; }
 .price-test label { font-weight: 650; }
