@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 
-from . import config, frontmatter, inventory as inv_mod, orders as ord_mod, pdf as pdf_mod, pricing as pricing_mod
+from . import config, frontmatter, inventory as inv_mod, orders as ord_mod, patches as patch_mod
+from . import pdf as pdf_mod, pricing as pricing_mod
 from . import sheets as sheets_mod
 from .index import Index
 from .model import InventoryItem, OrderLine, build, number
@@ -18,6 +20,7 @@ class Cuttr:
         self.cfg = config.load(root)
         self.index = Index(root, self.cfg)
         self.pricing = pricing_mod.Pricing(root, self.cfg)
+        self.patches = patch_mod.patches(root, self.cfg)
 
     @property
     def db(self):
@@ -82,12 +85,42 @@ class Cuttr:
         sheets_mod.save(self.root, self.cfg, s, form)
         self.index.refresh(force=True)
 
+    def baseline_counts(self) -> dict[str, int]:
+        """Counts after patches, before orders (the current baseline)."""
+        return patch_mod.apply(self.inventory(), self.patches)
+
+    def effective_inventory(self) -> list[InventoryItem]:
+        counts = self.baseline_counts()
+        return [replace(i, count=counts.get(i.id, i.count)) for i in self.inventory()]
+
+    def apply_patch(self, item_id: str, kind: str, qty: int,
+                    date: str, note: str) -> object:
+        if kind not in ("add", "subtract", "overwrite"):
+            raise WriteError(f"unknown patch type {kind!r}")
+        item = next((i for i in self.inventory() if i.id == item_id), None)
+        if item is None:
+            raise WriteError(f"no inventory item {item_id!r}")
+        if qty < 0 or (kind != "overwrite" and qty == 0):
+            raise WriteError("quantity must be positive")
+        before = self.baseline_counts().get(item_id, 0)
+        if kind == "add":
+            after = before + qty
+        elif kind == "subtract":
+            after = max(0, before - qty)
+        else:
+            after = qty
+        p = patch_mod.create(self.root, self.cfg, item_id, item.name, kind, qty,
+                             date or datetime.now().date().isoformat(), note, before, after)
+        self.patches = patch_mod.patches(self.root, self.cfg)
+        return p
+
     def current_inventory(self) -> list[InventoryItem]:
-        """Displayed stock = permanent inventory minus ordered quantities."""
+        """Displayed stock = patched baseline minus ordered quantities."""
         taken = self.taken()
-        return [replace(i, count=i.count - taken.get(i.id, 0))
+        counts = self.baseline_counts()
+        return [replace(i, count=counts.get(i.id, i.count) - taken.get(i.id, 0))
                 for i in self.inventory()
-                if i.count - taken.get(i.id, 0) > 0]
+                if counts.get(i.id, i.count) - taken.get(i.id, 0) > 0]
 
     def price_for(self, item):
         return self.pricing.resolve(item)
@@ -119,8 +152,7 @@ class Cuttr:
         return out
 
     def remaining(self, eid: str) -> int:
-        item = next((i for i in self.inventory() if i.id == eid), None)
-        return (item.count if item else 0) - self.taken().get(eid, 0)
+        return self.baseline_counts().get(eid, 0) - self.taken().get(eid, 0)
 
     def add_to_cart(self, eid: str, count: int) -> None:
         if not any(i.id == eid for i in self.inventory()):

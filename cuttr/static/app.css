@@ -113,6 +113,18 @@ table.invlist th:nth-child(6) { width: 10%; }
 table.invlist th:nth-child(7) { width: 22%; }
 table.invlist th:nth-child(8) { width: 6%; }
 .tablewrap table.invlist.browse { min-width: 520px; }
+.tablewrap table.ledger { min-width: 760px; }
+table.ledger { width: 100%; border-collapse: collapse; table-layout: fixed; }
+table.ledger th, table.ledger td { border: 1px solid var(--line); padding: .4rem; vertical-align: middle; }
+table.ledger th { background: var(--soft); text-align: left; font-size: .82rem; text-transform: uppercase; }
+table.ledger td.num, table.ledger th.num { text-align: right; }
+table.ledger th:nth-child(1) { width: 28%; }
+table.ledger th:nth-child(2) { width: 9%; }
+table.ledger th:nth-child(3), table.ledger th:nth-child(4), table.ledger th:nth-child(5) { width: 8%; }
+table.ledger th:nth-child(6) { width: 39%; }
+.ledger-controls { display: flex; gap: .3rem; align-items: center; flex-wrap: wrap; }
+.ledger-controls input { width: 4rem !important; padding: .3rem .2rem; border: 1px solid #aaa; border-radius: 4px; }
+button.store { color: #2e9d47; border-color: #2e9d47; }
 .tablewrap table.orderlist { min-width: 760px; }
 table.orderlist { width: 100%; border-collapse: collapse; table-layout: fixed; }
 table.orderlist th, table.orderlist td { padding: .4rem; vertical-align: top; }

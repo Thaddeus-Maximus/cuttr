@@ -18,8 +18,12 @@ cuttr server                   # http://127.0.0.1:8715
 |---|---|
 | `cuttr server [--port] [--host] [--root]` | Index, print a summary, run the web UI
 
-`/` opens the inventory (browse mode); cutsheets live at `/cutsheets`, where
-the New cutsheet button lives. Each cutsheet page can attach a PDF scan of the
+`/` (and `/browse`) is **Browse**: on-hand stock with search, cart steppers and
+exports. `/inventory` (admin) is **Inventory**: the baseline ledger showing
+what we ever had, the patched baseline, and on hand, with inline **Store +**,
+**Subtract −** and **Overwrite** controls. Each adjustment writes its own
+Markdown record in `patches/`. Cutsheets live at `/cutsheets`, where the New
+cutsheet button lives. Each cutsheet page can attach a PDF scan of the
 butcher's actual cut sheet (`attachments/` in the data root).
 
 ## Pricing

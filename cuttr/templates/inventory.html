@@ -14,147 +14,88 @@
 {% block main %}
 <div class="titlebar">
   <h1>Inventory</h1>
-  <span class="muted">{{ items|length }} item{{ '' if items|length == 1 else 's' }} ·
-    {{ app.num(items|map(attribute='total')|sum) }} {{ unit }} total</span>
-  <div class="actions">
-    {% if edit %}<a class="btn" href="/inventory">Done editing</a>
-    {% else %}<a class="btn" href="/inventory?mode=edit">Edit inventory</a>
-      <a class="btn primary" href="/cart">Cart ({{ app.cart_count() }})</a>
-      {% if is_admin() %}<a class="btn" href="/inventory/export/html">HTML export</a>
-        <a class="btn" href="/inventory/export/pdf">PDF export</a>{% endif %}{% endif %}
-  </div>
+  <span class="muted">{{ rows|length }} baseline items · {{ patches|length }} patches</span>
+  <div class="actions"><a class="btn" href="/">Browse</a></div>
 </div>
+<p class="muted small">Baseline is what we ever had. Patches record additions (store), subtractions and overwrites; orders subtract from the patched baseline to give on hand. Every adjustment writes its own Markdown record.</p>
 
-<div class="inv-search-bar no-print">
-  <input id="invsearch" type="search" placeholder="Search inventory…" autofocus
-    aria-label="Search inventory" autocomplete="off">
-  <span class="muted small" id="invcounts">{{ groups|length }} groups</span>
-</div>
-
-{% if edit %}
-<form method="post" action="/inventory/save-all" class="no-print" id="invform">
-  <div class="panel inv-add">
-    <div class="row" style="margin-bottom:.5rem">
-      <h2 style="margin:0">Add items</h2>
-      <button type="button" id="addrow">+ Add row</button>
-      <button class="primary">Save all</button>
-      <span class="muted small">Tab switches fields · Enter copies the row and jumps to weight · Shift+Enter adds a blank row.</span>
-    </div>
-    <table class="inv-add-table">
-      <thead><tr><th>Item</th><th>Size ({{ unit }})</th><th>Qty</th><th>Source</th>
-        <th>Cut #</th><th>Date</th><th>Notes</th></tr></thead>
-      <tbody id="addrows">{{ add_row(unit) }}</tbody>
-    </table>
+<h2>Store new items</h2>
+<form method="post" action="/inventory" class="panel no-print" id="addform">
+  <div class="row" style="margin-bottom:.5rem">
+    <button type="button" id="addrow">+ Add row</button>
+    <button class="primary">Save items</button>
+    <span class="muted small">Enter copies the row and jumps to weight · Shift+Enter adds a blank row.</span>
   </div>
-  {% for g in groups %}
-  <details class="inv-group" data-search="{{ g.search }}">
-    <summary>{{ g.name }} <span class="muted small">{{ g.rows|length }} line{{ '' if g.rows|length == 1 else 's' }} ·
-      {{ app.num(g.total) }} {{ unit }}</span></summary>
-    <table class="invlist">
-      <thead><tr><th>Item</th><th>Size ({{ unit }})</th><th>Qty</th><th>Total ({{ unit }})</th>
-        <th>Source</th><th>Date</th><th>Notes</th><th></th></tr></thead>
-      <tbody>
-      {% for idx, it in g.rows %}
-      <tr>
-        <input type="hidden" name="item" value="{{ it.id }}">
-        <td><input name="i{{ idx }}_name" value="{{ it.name }}"></td>
-        <td><input inputmode="decimal" name="i{{ idx }}_size" value="{{ app.num(it.size) }}" placeholder="?"></td>
-        <td><input inputmode="numeric" name="i{{ idx }}_count" value="{{ it.count }}"></td>
-        <td class="num">{{ app.num(it.total) }}</td>
-        <td><input name="i{{ idx }}_source" value="{{ it.source }}" placeholder="—">
-          <input inputmode="numeric" name="i{{ idx }}_cut" value="{{ app.num(it.cut) }}" placeholder="cut #" style="width:5rem"></td>
-        <td><input name="i{{ idx }}_date" value="{{ it.date }}" placeholder="—"></td>
-        <td><textarea rows="2" name="i{{ idx }}_notes">{{ it.notes }}</textarea></td>
-        <td><button class="danger" formaction="/inventory/{{ it.id|q }}/delete"
-            data-confirm="Delete {{ it.id }} from inventory?">Delete</button></td>
-      </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </details>
-  {% else %}
-  <p class="empty">No inventory items yet. Add one above.</p>
-  {% endfor %}
-  <div class="row no-print" style="margin-top:.8rem"><button class="primary">Save all</button></div>
+  <table class="inv-add-table">
+    <thead><tr><th>Item</th><th>Size ({{ unit }})</th><th>Qty</th><th>Source</th>
+      <th>Cut #</th><th>Date</th><th>Notes</th></tr></thead>
+    <tbody id="addrows">{{ add_row(unit) }}</tbody>
+  </table>
 </form>
 <template id="addrow-template">{{ add_row(unit) }}</template>
-{% else %}
-{% for g in groups %}
-<details class="inv-group" data-search="{{ g.search }}">
-  {% set section_price = prices[g.rows[0][1].id] %}
-  <summary>{{ g.name }} <span class="muted small">{{ app.num(g.total) }} {{ unit }} ·
-    {% if section_price.unit > 0 %}{{ section_price.label }}
-    {% else %}<span class="price-unspecified">price unspecified</span>{% endif %}</span></summary>
-  <table class="invlist browse">
+
+<h2>Adjustments</h2>
+<form method="post" action="/patch" id="patchform">
+  <div class="row panel no-print" style="margin-bottom:.8rem">
+    <label>Patch date <input type="date" name="date" value="{{ now().date().isoformat() }}"></label>
+    <label>Note <input name="note" placeholder="reason for adjustment" size="32"></label>
+  </div>
+  <div class="tablewrap"><table class="ledger">
+    <thead><tr><th>Item</th><th>Size ({{ unit }})</th><th class="num">Baseline</th>
+      <th class="num">Patched</th><th class="num">On hand</th><th>Adjust</th></tr></thead>
     <tbody>
-    {% for idx, it in g.rows %}
-    {% set in_cart = cart.get(it.id, 0) %}
-    {% set t = taken.get(it.id, 0) %}
-    {% set available = it.count - t %}
+    {% for it, base, onhand in rows %}
     <tr>
-      <td class="cart-cell" data-cart-id="{{ it.id }}" data-available="{{ available }}">
-        <div class="cart-controls">
-          <button type="button" class="cart-minus {% if in_cart == 0 %}off{% endif %}" aria-label="remove one">−</button>
-          <input inputmode="numeric" value="{{ in_cart }}" aria-label="quantity in cart">
-          <button type="button" class="cart-plus {% if in_cart >= available %}off{% endif %}" aria-label="add one">+</button>
-        </div>
+      <td>{{ it.name }}</td><td>{{ app.num(it.size) }}{{ unit }}</td>
+      <td class="num">{{ it.count }}</td><td class="num">{{ base }}</td><td class="num">{{ onhand }}</td>
+      <td class="ledger-controls">
+        <input inputmode="numeric" name="qty_{{ it.id }}" value="1" aria-label="adjustment quantity">
+        <button type="submit" name="action" value="add|{{ it.id }}" class="store">Store +</button>
+        <button type="submit" name="action" value="subtract|{{ it.id }}" class="danger">Subtract −</button>
+        <button type="submit" name="action" value="overwrite|{{ it.id }}">Overwrite</button>
       </td>
-      <td class="item-detail"><span class="muted">{{ available }}×</span> {{ app.num(it.size) }}{{ unit }}
-        {% if prices[it.id].unit > 0 %}<span class="muted">· ({{ prices[it.id].each_label }}/ea)</span>{% endif %}</td>
-      <td>{{ it.source }}{% if it.cut %} / cut {{ it.cut }}{% endif %}</td>
-      <td>{{ it.notes }}</td>
     </tr>
     {% endfor %}
     </tbody>
-  </table>
-</details>
-{% else %}
-<p class="empty">No inventory items yet. Use Edit inventory to add some.</p>
-{% endfor %}
-{% endif %}
+  </table></div>
+</form>
+
+<h2>Patch history</h2>
+{% if patches %}
+<table class="invlist browse">
+  <tbody>
+  {% for p in patches %}
+  <tr>
+    <td>{{ p.date }}</td><td>{{ p.name or p.item_id }}</td>
+    <td>{{ p.type }} {{ p.qty }}</td><td>{{ p.before }} → {{ p.after }}</td>
+    <td>{{ p.note }}</td><td><a href="/patch-file/{{ p.id|q }}">record</a></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="muted small">No patches yet.</p>{% endif %}
 {% endblock %}
 {% block scripts %}
 <script>
 (() => {
+  const body = document.getElementById("addrows");
   const template = document.getElementById("addrow-template");
-  if (template) {
-    const body = document.getElementById("addrows");
-    function addRow(copyFrom) {
-      const row = template.content.firstElementChild.cloneNode(true);
-      if (copyFrom) {
-        const from = Array.from(copyFrom.querySelectorAll("input, textarea"));
-        const to = Array.from(row.querySelectorAll("input, textarea"));
-        from.forEach((source, i) => { if (to[i]) to[i].value = source.value; });
-      }
-      body.appendChild(row);
-      (copyFrom ? row.querySelector('[name="size"]') : row.querySelector("input")).focus();
+  function addRow(copyFrom) {
+    const row = template.content.firstElementChild.cloneNode(true);
+    if (copyFrom) {
+      const from = Array.from(copyFrom.querySelectorAll("input, textarea"));
+      const to = Array.from(row.querySelectorAll("input, textarea"));
+      from.forEach((source, i) => { if (to[i]) to[i].value = source.value; });
     }
-    document.getElementById("addrow").addEventListener("click", () => addRow());
-    document.addEventListener("keydown", (ev) => {
-      if (ev.key !== "Enter" || !ev.target.matches("#addrows input")) return;
-      ev.preventDefault();
-      addRow(ev.shiftKey ? null : ev.target.closest("#addrows tr"));
-    });
+    body.appendChild(row);
+    (copyFrom ? row.querySelector('[name="size"]') : row.querySelector("input")).focus();
   }
-
-  window.initCartSteppers();
-
-  const search = document.getElementById("invsearch");
-  const groups = Array.from(document.querySelectorAll(".inv-group"));
-  function filter() {
-    const q = search.value.trim().toLowerCase();
-    let shown = 0;
-    groups.forEach((g) => {
-      const hit = !q || g.dataset.search.includes(q);
-      g.hidden = !hit;
-      if (hit) shown++;
-    });
-    groups.forEach((g) => { if (!g.hidden) g.open = !!q && shown <= 4; });
-    document.getElementById("invcounts").textContent =
-      shown + (q ? " of " + groups.length + " groups" : " groups");
-  }
-  search.addEventListener("input", filter);
-  filter();
+  document.getElementById("addrow").addEventListener("click", () => addRow());
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter" || !ev.target.matches("#addrows input")) return;
+    ev.preventDefault();
+    addRow(ev.shiftKey ? null : ev.target.closest("#addrows tr"));
+  });
 })();
 </script>
 {% endblock %}

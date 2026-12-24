@@ -21,10 +21,10 @@ def app(farm):
 def test_home_and_create_pages(app):
     home = app.dispatch("GET", "/cutsheets", {}, Form({}))
     assert "Cutsheets" in home and "New cutsheet" in home
-    topbar = app.dispatch("GET", "/inventory", {}, Form({}))
+    topbar = app.dispatch("GET", "/", {}, Form({}))
     desktop = topbar.split('class="desktop-nav"')[1].split("</nav>")[0]
     assert 'href="/create"' not in desktop
-    assert "No inventory items yet" in app.dispatch("GET", "/inventory", {}, Form({}))
+    assert "No inventory on hand" in topbar
     page = app.dispatch("GET", "/create", {}, Form({}))
     assert "New cutsheet" in page and "copy_carcass" in page
 
@@ -87,14 +87,14 @@ def test_bulk_actions_and_next_id(app, root):
 
 
 def test_inventory_browse_mode_and_cart_checkout(app, root):
-    default = app.dispatch("GET", "/inventory", {}, Form({}))
-    assert 'id="invform"' not in default and 'id="cart-banner"' in default
+    default = app.dispatch("GET", "/", {}, Form({}))
+    assert 'id="cart-banner"' in default
     assert ">Taken<" not in default and ">Remaining<" not in default
-    edit = app.dispatch("GET", "/inventory", {"mode": "edit"}, Form({}))
-    assert 'id="invform"' in edit and "Save all" in edit
+    ledger = app.dispatch("GET", "/inventory", {}, Form({}))
+    assert 'id="patchform"' in ledger and "Store new items" in ledger
 
     eid = app.farm.add_inventory({"name": "Pork Sausage", "size": "1", "count": "5"})
-    browse = app.dispatch("GET", "/inventory", {}, Form({}))
+    browse = app.dispatch("GET", "/", {}, Form({}))
     assert "cart-cell" in browse and "cart-minus" in browse and "cart-plus" in browse
     assert "5\u00d7</span> 1lb" in browse
     assert "$6.50/lb" in browse and "($6.50/ea)" in browse
@@ -102,7 +102,7 @@ def test_inventory_browse_mode_and_cart_checkout(app, root):
     assert ">Taken<" not in browse and ">Remaining<" not in browse
     with pytest.raises(Redirect) as r:
         app.dispatch("POST", "/cart/add", {}, Form({"id": [eid], f"qty_{eid}": ["2"]}))
-    assert r.value.url == "/inventory"
+    assert r.value.url == "/"
     assert app.farm.cart() == {eid: 2}
 
     ctype, raw = app.dispatch("POST", "/cart/add", {}, Form({
@@ -148,7 +148,7 @@ def test_inventory_browse_mode_and_cart_checkout(app, root):
     assert (root / "orders" / f"{oid}.md").is_file()
     assert app.farm.cart() == {}
     assert app.farm.remaining(eid) == 3
-    after = app.dispatch("GET", "/inventory", {}, Form({}))
+    after = app.dispatch("GET", "/", {}, Form({}))
     assert "3\u00d7</span> 1lb" in after and "(5 − 2)" not in after
     assert "3 lb ·" in after
 
@@ -164,8 +164,8 @@ def test_inventory_browse_mode_and_cart_checkout(app, root):
 
 
 def test_inventory_crud_and_from_cut(app, root):
-    page = app.dispatch("GET", "/inventory", {"mode": "edit"}, Form({}))
-    assert "No inventory items yet" in page
+    page = app.dispatch("GET", "/inventory", {}, Form({}))
+    assert "0 baseline items" in page
     assert '<template id="addrow-template">' in page and 'id="addrows"' in page
 
     with pytest.raises(Redirect):
@@ -194,7 +194,7 @@ def test_inventory_crud_and_from_cut(app, root):
     small = next(i for i in app.farm.inventory() if i.name == "Small roast")
     assert small.size == 0.76 and small.total == 1.52
 
-    page = app.dispatch("GET", "/inventory", {}, Form({}))
+    page = app.dispatch("GET", "/", {}, Form({}))
     assert 'id="invsearch"' in page and "autofocus" in page and "data-search=" in page
 
     eid = app.farm.add_inventory({"name": "Pork shoulder roast", "size": "4.2",
@@ -235,15 +235,16 @@ def test_auth_gates_admin_pages(app):
         app.dispatch("GET", "/cutsheets", {}, Form({}))
     assert r.value.url.startswith("/login")
     public = app.dispatch("GET", "/", {}, Form({}))
-    assert "No inventory items yet" in public
+    assert "No inventory on hand" in public
     desktop = public.split('class="desktop-nav"')[1].split("</nav>")[0]
     assert "Cutsheets" not in desktop and "Lint" not in desktop
     assert "Orders" in desktop and "Log in" in desktop
     assert "Just browsing" in app.dispatch("GET", "/login", {}, Form({}))
 
-    assert "No inventory items yet" in app.dispatch("GET", "/inventory", {}, Form({}))
     with pytest.raises(Redirect):
-        app.dispatch("GET", "/inventory", {"mode": "edit"}, Form({}))
+        app.dispatch("GET", "/inventory", {}, Form({}))
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/patch", {}, Form({"action": ["add|x"]}))
     with pytest.raises(Redirect):
         app.dispatch("POST", "/create", {}, Form({"id": ["x"], "species": ["hog"]}))
     with pytest.raises(Redirect):
@@ -338,16 +339,47 @@ def test_status_stages(app, root):
         app.dispatch("POST", "/status/hog-status", {}, Form({"status": ["nope"]}))
 
 
+def test_patches_record_adjustments(app, root):
+    eid = app.farm.add_inventory({"name": "Pork Chops", "size": "1.2", "count": "10"})
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/patch", {}, Form({
+            "action": [f"subtract|{eid}"], f"qty_{eid}": ["3"],
+            "date": ["2026-12-24"], "note": ["spoilage"]}))
+    assert len(list((root / "patches").glob("*.md"))) == 1
+    assert app.farm.baseline_counts()[eid] == 7
+    assert app.farm.current_inventory()[0].count == 7
+
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/patch", {}, Form({
+            "action": [f"add|{eid}"], f"qty_{eid}": ["5"], "date": [""], "note": ["more"]}))
+    assert app.farm.baseline_counts()[eid] == 12
+
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/patch", {}, Form({
+            "action": [f"overwrite|{eid}"], f"qty_{eid}": ["4"], "date": [""], "note": ["counted"]}))
+    assert app.farm.baseline_counts()[eid] == 4
+    assert len(app.farm.patches) == 3
+
+    ledger = app.dispatch("GET", "/inventory", {}, Form({}))
+    assert "spoilage" in ledger and "3 patches" in ledger
+    ctype, raw = app.dispatch("GET", f"/patch-file/{app.farm.patches[0].id}", {}, Form({}))
+    assert ctype.startswith("text/plain") and "spoilage" in raw.decode("utf-8")
+
+    with pytest.raises(WriteError):
+        app.dispatch("POST", "/patch", {}, Form({
+            "action": [f"subtract|{eid}"], f"qty_{eid}": ["0"], "date": [""], "note": [""]}))
+
+
 def test_zero_remaining_hidden_in_browse_visible_in_edit(app, root):
     eid = app.farm.add_inventory({"name": "Last Jowl End", "size": "0.26", "count": "1"})
     app.farm.add_to_cart(eid, 1)
     with pytest.raises(Redirect):
         app.dispatch("POST", "/checkout", {}, Form({"description": ["Lunch"], "recipient": ["Thad"]}))
 
-    browse = app.dispatch("GET", "/inventory", {}, Form({}))
-    edit = app.dispatch("GET", "/inventory", {"mode": "edit"}, Form({}))
+    browse = app.dispatch("GET", "/", {}, Form({}))
+    ledger = app.dispatch("GET", "/inventory", {}, Form({}))
     assert "Last Jowl End" not in browse
-    assert "Last Jowl End" in edit
+    assert "Last Jowl End" in ledger
     assert "Last Jowl End" not in app.dispatch("GET", "/inventory/export/html", {}, Form({}))[1].decode("utf-8")
 
 

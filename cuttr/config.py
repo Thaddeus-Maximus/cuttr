@@ -26,6 +26,7 @@ DEFAULTS = {
     "admin_password": "admin",
     "attachment_dir": "attachments",
     "pricing_file": "pricing.yaml",
+    "patches_dir": "patches",
 }
 
 
@@ -110,6 +111,10 @@ class Config:
     @property
     def pricing_file(self) -> str:
         return str(self.raw["pricing_file"])
+
+    @property
+    def patches_dir(self) -> str:
+        return str(self.raw["patches_dir"])
 
     @property
     def yield_basis(self) -> str:

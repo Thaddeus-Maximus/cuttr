@@ -67,3 +67,7 @@ Recorded from the design Q&A, 2026-12-02.
   Takes go into a cart and then orders (one Markdown per order, with description
   and recipient); current stock is inventory minus ordered quantities. Removing
   or changing inventory is a correction, done in a separate edit mode.
+- **D-34** (2026-12-24) Rename views to Browse (`/`) and Inventory (`/inventory`,
+  baseline ledger). Corrections to the baseline are append-only add / subtract /
+  overwrite patches, one Markdown per patch in `patches/`; displayed stock =
+  patched baseline − orders.

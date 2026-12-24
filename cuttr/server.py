@@ -92,7 +92,8 @@ class App:
         ("GET", r"/login", "login"),
         ("POST", r"/login", "login_post"),
         ("GET", r"/logout", "logout"),
-        ("GET", r"/", "inventory"),
+        ("GET", r"/", "browse"),
+        ("GET", r"/browse", "browse"),
         ("GET", r"/cutsheets", "home"),
         ("GET", r"/create", "create"),
         ("POST", r"/create", "create_save"),
@@ -111,6 +112,8 @@ class App:
         ("GET", r"/inventory/export/(?P<fmt>html|pdf)", "inventory_export"),
         ("GET", r"/inventory", "inventory"),
         ("POST", r"/inventory", "inventory_add"),
+        ("POST", r"/patch", "patch"),
+        ("GET", r"/patch-file/(?P<pid>[^/]+)", "patch_file"),
         ("POST", r"/inventory/from-cut", "inventory_from_cut"),
         ("POST", r"/inventory/save-all", "inventory_save_all"),
         ("POST", r"/inventory/(?P<eid>[^/]+)/delete", "inventory_delete"),
@@ -140,7 +143,8 @@ class App:
         "prices", "prices_save", "prices_save_table", "prices_test",
         "bulk_delete", "bulk_edit", "bulk_edit_save", "bulk_print", "bulk_pdf",
         "download", "print", "sheet", "sheet_save",
-        "delete", "rename", "status", "inventory_save", "inventory_delete",
+        "delete", "rename", "status", "inventory", "inventory_add",
+        "inventory_save", "inventory_delete", "patch", "patch_file",
         "inventory_from_cut", "inventory_save_all", "inventory_export",
         "orders_delete", "orders_edit", "orders_save_all",
     }
@@ -154,9 +158,7 @@ class App:
                 continue
             mt = re.fullmatch(pattern, path)
             if mt:
-                if (name in self.ADMIN_ONLY
-                        or (name == "inventory" and query.get("mode") == "edit")) \
-                        and not self.is_admin():
+                if name in self.ADMIN_ONLY and not self.is_admin():
                     raise Redirect("/login?next=" + quote(path))
                 kw = {k: unquote(v) for k, v in mt.groupdict().items()}
                 return getattr(self, "r_" + name)(query=query, form=form, **kw)
@@ -264,7 +266,7 @@ class App:
             return ("application/json", json.dumps({
                 "id": eid, "item": self.farm.cart().get(eid, 0),
                 "total": sum(n for n in self.farm.cart().values() if n > 0)}).encode())
-        raise Redirect("/inventory")
+        raise Redirect("/")
 
     def r_cart_set(self, eid, form, **_):
         qty = self.farm.set_cart_item(eid, int(number(form.get("qty")) or 0),
@@ -414,17 +416,35 @@ class App:
         return ("text/html; charset=utf-8", html.encode("utf-8"),
                 {"Content-Disposition": f'attachment; filename="{name}"'})
 
-    def r_inventory(self, query, **_):
-        taken = self.farm.taken()
-        edit = query.get("mode") == "edit"
-        items = sorted(self.farm.inventory(), key=lambda i: (i.name.casefold(), i.size or 0))
-        if not edit:
-            items = [i for i in items if i.count - taken.get(i.id, 0) > 0]
-        groups = self._inventory_groups(items, None if edit else taken)
-        return self.page("inventory.html", items=items, groups=groups,
+    def r_browse(self, query, **_):
+        items = sorted(self.farm.current_inventory(),
+                       key=lambda i: (i.name.casefold(), i.size or 0))
+        groups = self._inventory_groups(items)
+        return self.page("browse.html", items=items, groups=groups,
                          prices={i.id: self.farm.price_for(i) for i in items},
-                         cart=self.farm.cart(), taken=taken,
-                         edit=edit, unit=self.farm.config.unit)
+                         cart=self.farm.cart(), unit=self.farm.config.unit)
+
+    def r_inventory(self, query, **_):
+        raw = sorted(self.farm.inventory(), key=lambda i: (i.name.casefold(), i.size or 0))
+        baseline = self.farm.baseline_counts()
+        taken = self.farm.taken()
+        rows = [(i, baseline.get(i.id, i.count),
+                 max(0, baseline.get(i.id, i.count) - taken.get(i.id, 0))) for i in raw]
+        return self.page("inventory.html", rows=rows, patches=self.farm.patches,
+                         unit=self.farm.config.unit)
+
+    def r_patch_file(self, pid, **_):
+        p = next((p for p in self.farm.patches if p.id == pid), None)
+        if p is None:
+            raise NotFound()
+        return ("text/plain; charset=utf-8", (self.farm.root / p.path).read_text(encoding="utf-8").encode())
+
+    def r_patch(self, form, **_):
+        action = form.get("action", "")
+        kind, eid = action.split("|", 1)
+        qty = int(number(form.get(f"qty_{eid}")) or 0)
+        self.farm.apply_patch(eid, kind, qty, form.get("date", ""), form.get("note", ""))
+        raise Redirect("/inventory")
 
     def _new_inventory_rows(self, form) -> list[dict]:
         fields = ("name", "size", "count", "source", "cut", "date", "notes", "unit")

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Browse{% endblock %}
+{% block main %}
+<div class="titlebar">
+  <h1>Browse</h1>
+  <span class="muted">{{ items|length }} item{{ '' if items|length == 1 else 's' }} ·
+    {{ app.num(items|map(attribute='total')|sum) }} {{ unit }} on hand</span>
+  <div class="actions">
+    <a class="btn primary" href="/cart">Cart ({{ app.cart_count() }})</a>
+    {% if is_admin() %}<a class="btn" href="/inventory/export/html">HTML export</a>
+      <a class="btn" href="/inventory/export/pdf">PDF export</a>{% endif %}
+  </div>
+</div>
+
+<div class="inv-search-bar no-print">
+  <input id="invsearch" type="search" placeholder="Search inventory…" autofocus
+    aria-label="Search inventory" autocomplete="off">
+  <span class="muted small" id="invcounts">{{ groups|length }} groups</span>
+</div>
+
+{% for g in groups %}
+<details class="inv-group" data-search="{{ g.search }}">
+  {% set section_price = prices[g.rows[0][1].id] %}
+  <summary>{{ g.name }} <span class="muted small">{{ app.num(g.total) }} {{ unit }} ·
+    {% if section_price.unit > 0 %}{{ section_price.label }}
+    {% else %}<span class="price-unspecified">price unspecified</span>{% endif %}</span></summary>
+  <table class="invlist browse">
+    <tbody>
+    {% for idx, it in g.rows %}
+    {% set in_cart = cart.get(it.id, 0) %}
+    <tr>
+      <td class="cart-cell" data-cart-id="{{ it.id }}" data-available="{{ it.count }}">
+        <div class="cart-controls">
+          <button type="button" class="cart-minus {% if in_cart == 0 %}off{% endif %}" aria-label="remove one">−</button>
+          <input inputmode="numeric" value="{{ in_cart }}" aria-label="quantity in cart">
+          <button type="button" class="cart-plus {% if in_cart >= it.count %}off{% endif %}" aria-label="add one">+</button>
+        </div>
+      </td>
+      <td class="item-detail"><span class="muted">{{ it.count }}×</span> {{ app.num(it.size) }}{{ unit }}
+        {% if prices[it.id].unit > 0 %}<span class="muted">· ({{ prices[it.id].each_label }}/ea)</span>{% endif %}</td>
+      <td>{{ it.source }}{% if it.cut %} / cut {{ it.cut }}{% endif %}</td>
+      <td>{{ it.notes }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</details>
+{% else %}
+<p class="empty">No inventory on hand. Store some in <a href="/inventory">Inventory</a>.</p>
+{% endfor %}
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  window.initCartSteppers();
+
+  const search = document.getElementById("invsearch");
+  const groups = Array.from(document.querySelectorAll(".inv-group"));
+  function filter() {
+    const q = search.value.trim().toLowerCase();
+    let shown = 0;
+    groups.forEach((g) => {
+      const hit = !q || g.dataset.search.includes(q);
+      g.hidden = !hit;
+      if (hit) shown++;
+    });
+    groups.forEach((g) => { if (!g.hidden) g.open = !!q && shown <= 4; });
+    document.getElementById("invcounts").textContent =
+      shown + (q ? " of " + groups.length + " groups" : " groups");
+  }
+  search.addEventListener("input", filter);
+  filter();
+})();
+</script>
+{% endblock %}
