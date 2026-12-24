@@ -1,6 +1,7 @@
 """`cuttr server`: stdlib HTTP server + Jinja2 templates."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import json
@@ -18,7 +19,7 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from jinja2 import Environment, PackageLoader, select_autoescape
 
-from . import pdf as pdf_mod, render
+from . import branding as branding_mod, pdf as pdf_mod, render
 from .api import Cuttr
 from .model import number
 from .paths import atomic_write, under
@@ -46,6 +47,7 @@ def sheet_url(eid: str) -> str:
 class App:
     def __init__(self, farm: Cuttr):
         self.farm = farm
+        self.branding = branding_mod.load(farm.root, farm.cfg)
         self.lock = farm.index.lock
         self.session_token = secrets.token_urlsafe(24)
         self.secret_path = farm.root / ".cuttr-session-secret"
@@ -54,7 +56,8 @@ class App:
         self.env = Environment(loader=PackageLoader("cuttr", "templates"),
                                autoescape=select_autoescape(["html"]), trim_blocks=True,
                                lstrip_blocks=True, extensions=["jinja2.ext.do"])
-        self.env.globals.update(app=self, is_admin=lambda: self.is_admin(), now=datetime.now,
+        self.env.globals.update(app=self, branding=self.branding,
+                                is_admin=lambda: self.is_admin(), now=datetime.now,
                                 inline=render.inline, static=self.static_url)
         self.env.filters.update(q=lambda s: quote(str(s)))
 
@@ -114,6 +117,7 @@ class App:
     ROUTES = [
         ("GET", r"/attachment", "attachment"),
         ("POST", r"/attach/(?P<eid>[^/]+)", "attach"),
+        ("GET", r"/branding/logo", "branding_logo"),
         ("GET", r"/login", "login"),
         ("POST", r"/login", "login_post"),
         ("GET", r"/logout", "logout"),
@@ -256,7 +260,7 @@ class App:
             raise NotFound()
         definition = self.farm.definition(s.species)
         return self.page("print.html", s=s, diagram=render.diagram(definition),
-                         unit=self.farm.config.unit)
+                         logo_uri=self.logo_uri(), unit=self.farm.config.unit)
 
     def r_download(self, eid, fmt, **_):
         if fmt == "md":
@@ -451,15 +455,40 @@ class App:
             raise NotFound()
         return order
 
+    def logo_uri(self) -> str:
+        if not self.branding.logo:
+            return ""
+        p = under(self.farm.root, self.branding.logo)
+        if not p.is_file():
+            return ""
+        ctype = mimetypes.guess_type(p.name)[0] or "image/jpeg"
+        return "data:" + ctype + ";base64," + base64.b64encode(p.read_bytes()).decode()
+
     def r_order_receipt(self, oid, **_):
         order = self._find_order(oid)
         total = sum(l.line_total or 0 for l in order.lines)
-        return self.page("receipt.html", order=order, total=f"${total:,.2f}")
+        return self.page("receipt.html", order=order, total=f"${total:,.2f}",
+                         logo_uri=self.logo_uri())
 
     def r_order_receipt_pdf(self, oid, **_):
         order = self._find_order(oid)
-        return ("application/pdf", pdf_mod.order_receipt_pdf(order, self.farm.config),
+        logo_path = ""
+        if self.branding.logo:
+            p = under(self.farm.root, self.branding.logo)
+            if p.is_file():
+                logo_path = str(p)
+        return ("application/pdf",
+                pdf_mod.order_receipt_pdf(order, self.farm.config, self.branding, logo_path),
                 {"Content-Disposition": f'attachment; filename="{order.id}-receipt.pdf"'})
+
+    def r_branding_logo(self, **_):
+        if not self.branding.logo:
+            raise NotFound()
+        p = under(self.farm.root, self.branding.logo)
+        if not p.is_file():
+            raise NotFound()
+        ctype = mimetypes.guess_type(p.name)[0] or "application/octet-stream"
+        return (ctype, p.read_bytes())
 
     def r_inventory_export(self, fmt, **_):
         items = sorted(self.farm.current_inventory(),
@@ -470,7 +499,7 @@ class App:
                     {"Content-Disposition": f'attachment; filename="{name}"'})
         html = self.page("inventory_export.html", groups=self._inventory_groups(items),
                          items=items, prices={i.id: self.farm.price_for(i) for i in items},
-                         unit=self.farm.config.unit)
+                         logo_uri=self.logo_uri(), unit=self.farm.config.unit)
         return ("text/html; charset=utf-8", html.encode("utf-8"),
                 {"Content-Disposition": f'attachment; filename="{name}"'})
 

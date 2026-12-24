@@ -7,5 +7,11 @@
   <div class="actions"><button class="btn primary" onclick="window.print()">Print / Save as PDF</button>
     <a class="btn" href="/s/{{ s.id|q }}">Back to sheet</a></div>
 </div>
-<div class="print-only">{{ sheet_print(s, diagram, unit) }}</div>
+<div class="print-only">
+  {% if branding.enabled %}
+  <div class="print-brand">{% if branding.name %}<b>{{ branding.name }}</b>{% endif %}
+    {% if branding.contact %}<span> · {{ branding.contact }}</span>{% endif %}</div>
+  {% endif %}
+  {{ sheet_print(s, diagram, unit) }}
+</div>
 {% endblock %}

@@ -27,6 +27,8 @@ DEFAULTS = {
     "attachment_dir": "attachments",
     "pricing_file": "pricing.yaml",
     "patches_dir": "patches",
+    "branding_file": "branding.yaml",
+    "branding_dir": "branding",
 }
 
 
@@ -115,6 +117,14 @@ class Config:
     @property
     def patches_dir(self) -> str:
         return str(self.raw["patches_dir"])
+
+    @property
+    def branding_file(self) -> str:
+        return str(self.raw["branding_file"])
+
+    @property
+    def branding_dir(self) -> str:
+        return str(self.raw["branding_dir"])
 
     @property
     def yield_basis(self) -> str:

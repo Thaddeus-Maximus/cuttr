@@ -11,7 +11,10 @@
 </head>
 <body{% block body_attrs %}{% endblock %}>
 <header class="top">
-  <a class="brand" href="/">cuttr</a>
+  <a class="brand" href="/">
+    {%- if branding.logo %}<img class="brand-logo" src="/branding/logo" alt="{{ branding.name or 'cuttr' }}">
+    {%- else %}{{ branding.name or 'cuttr' }}{% endif -%}
+  </a>
   <nav class="desktop-nav">
     <a href="/">Browse</a>
     <a href="/cart">Cart{% set c = app.cart_count() %}{% if c %} <span class="badge status">{{ c }}</span>{% endif %}</a>

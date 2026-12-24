@@ -8,6 +8,10 @@
 body { font: 11px/1.45 Arial, sans-serif; color: #222; margin: 0; }
 h1 { font-size: 20px; margin: 0 0 4px; }
 .summary { color: #666; margin: 0 0 12px; }
+.branding { display: flex; align-items: center; gap: 12px; border-bottom: 3px solid {{ branding.primary }}; padding-bottom: 10px; margin-bottom: 14px; }
+.branding img { width: 90px; height: auto; }
+.bname { font-size: 16px; font-weight: bold; color: {{ branding.primary }}; }
+.bcontact { color: #555; font-size: 10px; }
 .search-bar { display: flex; gap: 10px; align-items: center; margin: 0 0 12px; }
 .search-bar input { flex: 1; max-width: 400px; padding: 8px 10px; font: inherit; border: 1px solid #999; border-radius: 5px; }
 .search-bar span { color: #666; }
@@ -23,6 +27,13 @@ td.num, th.num { text-align: right; }
 </style>
 </head>
 <body>
+{% if branding.enabled %}
+<div class="branding">
+  {% if logo_uri %}<img src="{{ logo_uri }}" alt="{{ branding.name }}">{% endif %}
+  <div><div class="bname">{{ branding.name }}</div>
+  {% if branding.contact %}<div class="bcontact">{{ branding.contact }}</div>{% endif %}</div>
+</div>
+{% endif %}
 <h1>Inventory</h1>
 <p class="summary">{{ items|length }} items · {{ items|map(attribute='total')|sum|round(2) }} {{ unit }} total</p>
 <div class="search-bar">
