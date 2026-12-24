@@ -1,7 +1,6 @@
 """Cart and order files. Orders are records of takes; inventory is never reduced."""
 from __future__ import annotations
 
-import uuid
 from pathlib import Path
 
 from ruamel.yaml import YAML
@@ -83,10 +82,22 @@ def orders(root: Path, cfg) -> list[Order]:
     return out
 
 
+def next_id(root: Path, cfg) -> str:
+    """Sequential order-NNNNN, one past the highest existing order."""
+    d = order_dir(root, cfg)
+    n = 0
+    if d.is_dir():
+        for p in d.glob("order-*.md"):
+            stem = p.stem[len("order-"):]
+            if stem.isdigit():
+                n = max(n, int(stem))
+    return f"order-{n + 1:05d}"
+
+
 def create_order(root: Path, cfg, values: dict, lines: list[OrderLine]) -> str:
     d = order_dir(root, cfg)
     d.mkdir(parents=True, exist_ok=True)
-    oid = "order-" + uuid.uuid4().hex[:12]
+    oid = next_id(root, cfg)
     data = CommentedMap()
     data["id"] = oid
     data["description"] = values.get("description", "")

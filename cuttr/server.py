@@ -464,11 +464,22 @@ class App:
         ctype = mimetypes.guess_type(p.name)[0] or "image/jpeg"
         return "data:" + ctype + ";base64," + base64.b64encode(p.read_bytes()).decode()
 
+    def font_uri(self) -> str:
+        if not self.branding.font:
+            return ""
+        p = under(self.farm.root, self.branding.font)
+        if not p.is_file():
+            return ""
+        ctype = {".ttf": "font/ttf", ".otf": "font/otf",
+                 ".woff": "font/woff", ".woff2": "font/woff2"}.get(p.suffix.lower(),
+                                                                   "font/ttf")
+        return "data:" + ctype + ";base64," + base64.b64encode(p.read_bytes()).decode()
+
     def r_order_receipt(self, oid, **_):
         order = self._find_order(oid)
         total = sum(l.line_total or 0 for l in order.lines)
         return self.page("receipt.html", order=order, total=f"${total:,.2f}",
-                         logo_uri=self.logo_uri())
+                         logo_uri=self.logo_uri(), font_uri=self.font_uri())
 
     def r_order_receipt_pdf(self, oid, **_):
         order = self._find_order(oid)
@@ -477,8 +488,14 @@ class App:
             p = under(self.farm.root, self.branding.logo)
             if p.is_file():
                 logo_path = str(p)
+        font_path = ""
+        if self.branding.font:
+            p = under(self.farm.root, self.branding.font)
+            if p.is_file():
+                font_path = str(p)
         return ("application/pdf",
-                pdf_mod.order_receipt_pdf(order, self.farm.config, self.branding, logo_path),
+                pdf_mod.order_receipt_pdf(order, self.farm.config, self.branding,
+                                          logo_path, font_path),
                 {"Content-Disposition": f'attachment; filename="{order.id}-receipt.pdf"'})
 
     def r_branding_logo(self, **_):

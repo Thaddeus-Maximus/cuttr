@@ -12,6 +12,8 @@ from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import inch
+from svglib.svglib import svg2rlg
+
 from reportlab.lib.utils import ImageReader
 from reportlab.platypus import Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
@@ -177,37 +179,65 @@ def build(sheet, cfg, definition: dict) -> bytes:
     return buf.getvalue()
 
 
-def order_receipt_pdf(order, cfg, branding=None, logo_path=None) -> bytes:
+def _receipt_fonts(font_path=None) -> tuple[str, str]:
+    """Use branding's font on receipts if ReportLab can embed it (TrueType)."""
+    normal, bold = "Helvetica", "Helvetica-Bold"
+    if font_path and Path(font_path).is_file():
+        try:
+            from reportlab.pdfbase import pdfmetrics
+            from reportlab.pdfbase.ttfonts import TTFont
+            pdfmetrics.registerFont(TTFont("BrandReceipt", font_path))
+            pdfmetrics.registerFontFamily("BrandReceipt", normal="BrandReceipt",
+                                          bold="BrandReceipt", italic="BrandReceipt",
+                                          boldItalic="BrandReceipt")
+            normal = bold = "BrandReceipt"
+        except Exception:
+            pass                       # PostScript/CFF OTFs: fall back to Helvetica
+    return normal, bold
+
+
+def order_receipt_pdf(order, cfg, branding=None, logo_path=None, font_path=None) -> bytes:
     buf = io.BytesIO()
+    font, bold = _receipt_fonts(font_path)
+    st = lambda name, size, leading, is_bold=False: ParagraphStyle(
+        name, fontName=bold if is_bold else font, fontSize=size, leading=leading)
+    cell = ParagraphStyle("cell", fontName=font, fontSize=8.5, leading=11, alignment=TA_LEFT)
+    head = ParagraphStyle("head", fontName=bold, fontSize=8.5, leading=11,
+                          textColor=colors.white)
+
     story = []
     if branding and branding.enabled:
         if logo_path and Path(logo_path).is_file():
-            ir = ImageReader(logo_path)
-            w, h = ir.getSize()
-            story.append(Image(logo_path, width=150, height=150 * h / w))
+            if logo_path.lower().endswith(".svg"):
+                d = svg2rlg(logo_path)
+                if d is not None:
+                    scale = 150 / d.width
+                    d.width, d.height = 150, d.height * scale
+                    d.scale(scale, scale)
+                    story.append(d)
+            else:
+                ir = ImageReader(logo_path)
+                w, h = ir.getSize()
+                story.append(Image(logo_path, width=150, height=150 * h / w))
             story.append(Spacer(1, 6))
         if branding.name:
-            story.append(Paragraph(f"<b>{escape(branding.name)}</b>",
-                                   ParagraphStyle("brand", fontName="Helvetica-Bold",
-                                                  fontSize=15, leading=19)))
+            story.append(Paragraph(f"<b>{escape(branding.name)}</b>", st("brand", 16, 20, True)))
         if branding.contact:
-            story.append(Paragraph(escape(branding.contact),
-                                   ParagraphStyle("contact", fontName="Helvetica",
-                                                  fontSize=8.5, leading=12)))
+            story.append(Paragraph(escape(branding.contact), st("contact", 9.5, 13)))
+        if branding.tagline:
+            story.append(Paragraph(escape(branding.tagline), st("tagline", 9.5, 13)))
         story.append(Spacer(1, 10))
-    story.extend([Paragraph("Receipt", ParagraphStyle("title", fontName="Helvetica-Bold",
-                                                      fontSize=18, leading=22)),
+    story.extend([Paragraph("Receipt", st("title", 20, 24, True)),
              Spacer(1, 6),
-             Paragraph(f"<b>{escape(order.description or 'Order')}</b>",
-                       ParagraphStyle("sub", fontName="Helvetica-Bold", fontSize=12, leading=16)),
+             Paragraph(f"<b>{escape(order.description or 'Order')}</b>", st("sub", 13, 17, True)),
              Paragraph(f"To: {escape(order.recipient or '-')} &nbsp;&nbsp; "
                        f"Date: {escape(order.date or '-')} &nbsp;&nbsp; Order: {escape(order.id)}",
-                       ParagraphStyle("w", fontName="Helvetica", fontSize=9)),
+                       st("w", 10, 14)),
              Spacer(1, 10)])
-    rows = [[Paragraph(cell_text(h), _HEAD) for h in
+    rows = [[Paragraph(cell_text(h), head) for h in
              ("Item", "Size", "Qty", "Unit price", "Total")]]
     for l in order.lines:
-        rows.append([Paragraph(cell_text(v), _CELL) for v in (
+        rows.append([Paragraph(cell_text(v), cell) for v in (
             l.name, f"{fmt_num(l.size)} {l.unit}", str(l.count),
             (f"${fmt_num(l.unit_price)}/{l.basis}" if l.unit_price is not None else ""),
             f"${fmt_num(l.line_total)}" if l.line_total is not None else "")])
@@ -222,12 +252,10 @@ def order_receipt_pdf(order, cfg, branding=None, logo_path=None) -> bytes:
     story.append(KeepTogether(t))
     total = sum(l.line_total or 0 for l in order.lines)
     story.append(Spacer(1, 8))
-    story.append(Paragraph(f"<b>Total: ${total:,.2f}</b>",
-                           ParagraphStyle("total", fontName="Helvetica-Bold", fontSize=12, leading=16)))
+    story.append(Paragraph(f"<b>Total: ${total:,.2f}</b>", st("total", 13, 17, True)))
     if branding and branding.payment:
         story.append(Spacer(1, 14))
-        story.append(Paragraph(escape(branding.payment),
-                               ParagraphStyle("payment", fontName="Helvetica", fontSize=9, leading=12)))
+        story.append(Paragraph(escape(branding.payment), st("payment", 10, 14)))
     _doc(buf, f"Receipt {order.id}").build(story)
     return buf.getvalue()
 

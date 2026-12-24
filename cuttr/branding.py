@@ -11,6 +11,7 @@ from ruamel.yaml import YAML
 class Branding:
     name: str = ""
     logo: str = ""          # path relative to data root, served at /branding/logo
+    font: str = ""          # path relative to data root, embedded in receipts only
     address: str = ""
     phone: str = ""
     payment: str = ""

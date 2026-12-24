@@ -29,14 +29,14 @@ butcher's actual cut sheet (`attachments/` in the data root).
 ## Pricing
 
 `/prices` (admin) shows the parsed rules and lets you edit the raw
-`pricing.yaml`. Rules match item names case-insensitively in priority order;
-`pork & sausage` catches both "Pork Italian Sausage" and "Pork Chorizo
-Sausage". `|` is OR, `regex:` is an escape hatch, and `*` is the catch-all.
-Rules are matched in file order (reorder with ↑ / ↓ on `/prices`); priority is
-gone. Prices use `Decimal`, with `basis: lb | pack | each`. Resolved prices show on
-inventory lines, the cart (with line values and checkout total), orders and the
-HTML/PDF exports. Checkout snapshots unit price, rule and line total into the
-order so later rule changes don't alter old orders.
+`pricing.yaml`. Rules match item names case-insensitively in file order (reorder
+with ↑ / ↓ on `/prices`); the first match wins. `pork & sausage` catches both
+"Pork Italian Sausage" and "Pork Chorizo Sausage". `|` is OR, `regex:` is an
+escape hatch, and `*` is the catch-all. Prices use `Decimal`, with
+`basis: lb | pack | each`. Resolved prices show on inventory lines, the cart
+(with line values and checkout total), orders and the HTML/PDF exports. Checkout
+snapshots unit price, rule and line total into the order so later rule changes
+don't alter old orders.
 
 ## Login
 
@@ -46,8 +46,17 @@ browse inventory, add to cart, check out and view orders. Sessions are a cookie;
 `.cuttr-session-secret` in the data root, so it survives restarts. Logout
 rotates that secret.
 
-Each order has printable HTML and PDF receipts at
-`/orders/<id>/receipt` and `/orders/<id>/receipt.pdf`.
+Orders get sequential IDs (`order-00001`, `order-00002`, …) and each has
+printable HTML and PDF receipts at `/orders/<id>/receipt` and
+`/orders/<id>/receipt.pdf`.
+
+## Branding
+
+Branding is optional and lives outside git in the data root: `branding.yaml`
+(ignored) with `name`, `address`, `phone`, `payment`, `logo`, `font`, `primary`
+and `accent`, plus files under `branding/` (also ignored). `logo` is shown in
+the header and exports; `font` (TrueType for PDF embedding) is used **only on
+receipts**, in both the standalone HTML and the generated PDF.
 
 ## Taking stock (cart + orders)
 
@@ -55,7 +64,8 @@ Each order has printable HTML and PDF receipts at
 each line. Inventory is the permanent record of what was ever had; it is never
 reduced by a take. `/cart` holds the pending takes (`cart.yaml`); Checkout
 records them in `orders/<order-id>.md` with a description and who it's for, and
-clears the cart. Remaining = inventory count − quantities in orders.
+clears the cart (`orders/order-00001.md`, etc.). Remaining = inventory count −
+quantities in orders.
 Editing/deleting inventory is done in the separate `?mode=edit` view and is a
 correction, not a take.
 

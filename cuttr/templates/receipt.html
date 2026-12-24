@@ -5,7 +5,10 @@
 <title>Receipt · {{ order.id }}</title>
 <style>
 @page { size: auto; margin: 0.5in; }
-body { font: 11px/1.45 Arial, sans-serif; color: #222; margin: 24px; max-width: 720px; }
+{% if font_uri %}@font-face { font-family: 'Parts List'; src: url('{{ font_uri }}'); font-weight: 400; font-style: normal; }
+{% endif %}
+body { font: 12px/1.5 {% if font_uri %}'Parts List', 'Arial Narrow',{% endif %} Arial, sans-serif;
+  color: #222; margin: 24px; max-width: 720px; letter-spacing: .01em; }
 h1 { font-size: 20px; margin: 0 0 4px; }
 h2 { font-size: 13px; margin: 0 0 4px; }
 .meta { color: #555; margin: 0 0 16px; }

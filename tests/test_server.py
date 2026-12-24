@@ -145,6 +145,7 @@ def test_inventory_browse_mode_and_cart_checkout(app, root):
         app.dispatch("POST", "/checkout", {}, Form({
             "description": ["Butcher order"], "recipient": ["Neighbour"], "date": [""]}))
     oid = r.value.url.rsplit("/", 1)[-1]
+    assert oid == "order-00001"
     assert (root / "orders" / f"{oid}.md").is_file()
     assert app.farm.cart() == {}
     assert app.farm.remaining(eid) == 3
@@ -266,6 +267,24 @@ def test_auth_gates_admin_pages(app):
     with pytest.raises(Redirect):
         app.dispatch("GET", "/logout", {}, Form({}))
     assert not app.is_admin()
+
+
+def test_sequential_order_ids(app, root):
+    eid = app.farm.add_inventory({"name": "Pork Sausage", "size": "1", "count": "10"})
+    ids = []
+    for _ in range(3):
+        app.farm.add_to_cart(eid, 1)
+        with pytest.raises(Redirect) as r:
+            app.dispatch("POST", "/checkout", {}, Form({
+                "description": ["Order"], "recipient": ["Neighbour"], "date": [""]}))
+        ids.append(r.value.url.rsplit("/", 1)[-1])
+    assert ids == ["order-00001", "order-00002", "order-00003"]
+    assert sorted(p.stem for p in (root / "orders").glob("*.md")) == ids
+
+    # legacy UUID-named orders are ignored by the counter
+    (root / "orders" / "order-41ec95c76331.md").write_text("---\nid: order-41ec95c76331\n---\n", encoding="utf-8")
+    from cuttr.orders import next_id
+    assert next_id(root, app.farm.cfg) == "order-00004"
 
 
 def test_order_bulk_actions(app, root):
