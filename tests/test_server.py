@@ -287,6 +287,55 @@ def test_sequential_order_ids(app, root):
     assert next_id(root, app.farm.cfg) == "order-00004"
 
 
+def test_cancel_and_restore_orders(app, root):
+    eid = app.farm.add_inventory({"name": "Pork Sausage", "size": "1", "count": "5"})
+    ids = []
+    for _ in range(2):
+        app.farm.add_to_cart(eid, 2)
+        with pytest.raises(Redirect) as r:
+            app.dispatch("POST", "/checkout", {}, Form({
+                "description": ["Order"], "recipient": ["Neighbour"], "date": [""]}))
+        ids.append(r.value.url.rsplit("/", 1)[-1])
+    assert app.farm.remaining(eid) == 1
+
+    # individual cancel
+    with pytest.raises(Redirect) as r:
+        app.dispatch("POST", "/orders/cancel", {}, Form({
+            "order": [ids[0]], "next": [f"/orders/{ids[0]}"]}))
+    assert r.value.url == f"/orders/{ids[0]}"
+    assert app.farm.remaining(eid) == 3
+    assert (root / "orders" / f"{ids[0]}.md").is_file()
+    assert "cancelled: true" in (root / "orders" / f"{ids[0]}.md").read_text(encoding="utf-8")
+
+    detail = app.dispatch("GET", f"/orders/{ids[0]}", {}, Form({}))
+    assert "Cancelled" in detail and "Restore order" in detail
+    receipt = app.dispatch("GET", f"/orders/{ids[0]}/receipt", {}, Form({}))
+    assert "CANCELLED" in receipt
+    ctype, data, _ = app.dispatch("GET", f"/orders/{ids[0]}/receipt.pdf", {}, Form({}))
+    assert ctype == "application/pdf" and data.startswith(b"%PDF")
+
+    # bulk cancel, then restore
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/orders/cancel", {}, Form({"order": ids}))
+    assert app.farm.remaining(eid) == 5
+    listing = app.dispatch("GET", "/orders", {}, Form({}))
+    assert listing.count("Cancelled") == 2 and "Cancel selected" in listing
+    assert "Restore selected" in listing
+
+    with pytest.raises(Redirect):
+        app.dispatch("POST", "/orders/restore", {}, Form({"order": ids}))
+    assert app.farm.remaining(eid) == 1
+    assert "cancelled" not in (root / "orders" / f"{ids[0]}.md").read_text(encoding="utf-8")
+    assert "CANCELLED" not in app.dispatch("GET", f"/orders/{ids[0]}/receipt", {}, Form({}))
+
+    # cancelling is admin-only
+    app._local.admin = False
+    with pytest.raises(Redirect) as r:
+        app.dispatch("POST", "/orders/cancel", {}, Form({"order": [ids[0]]}))
+    assert r.value.url.startswith("/login")
+    assert app.farm.orders()[0].cancelled is False
+
+
 def test_order_bulk_actions(app, root):
     eid = app.farm.add_inventory({"name": "Pork Sausage", "size": "1", "count": "5"})
     app.farm.add_to_cart(eid, 2)

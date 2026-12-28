@@ -3,7 +3,16 @@
 {% block main %}
 <div class="titlebar">
   <h1>{{ order.id }}</h1>
+  {% if order.cancelled %}<span class="badge cancel">Cancelled</span>{% endif %}
   <div class="actions">
+    {% if is_admin() %}
+    <form class="delform" method="post" action="/orders/{{ 'restore' if order.cancelled else 'cancel' }}">
+      <input type="hidden" name="order" value="{{ order.id }}">
+      <input type="hidden" name="next" value="/orders/{{ order.id|q }}">
+      <button type="submit" {% if not order.cancelled %}data-confirm="Cancel this order? Its stock returns to inventory."{% endif %}>
+        {{ 'Restore order' if order.cancelled else 'Cancel order' }}</button>
+    </form>
+    {% endif %}
     <a class="btn" href="/orders/{{ order.id|q }}/receipt">Receipt (HTML)</a>
     <a class="btn primary" href="/orders/{{ order.id|q }}/receipt.pdf">Receipt (PDF)</a>
     <a class="btn" href="/orders">All orders</a>

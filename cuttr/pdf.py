@@ -228,7 +228,12 @@ def order_receipt_pdf(order, cfg, branding=None, logo_path=None, font_path=None)
             story.append(Paragraph(escape(branding.tagline), st("tagline", 9.5, 13)))
         story.append(Spacer(1, 10))
     story.extend([Paragraph("Receipt", st("title", 20, 24, True)),
-             Spacer(1, 6),
+             Spacer(1, 2)])
+    if order.cancelled:
+        story.append(Paragraph("<b>CANCELLED</b>",
+                               ParagraphStyle("cancelled", fontName=bold, fontSize=14,
+                                              leading=18, textColor=colors.HexColor("#b00000"))))
+    story.extend([Spacer(1, 4),
              Paragraph(f"<b>{escape(order.description or 'Order')}</b>", st("sub", 13, 17, True)),
              Paragraph(f"To: {escape(order.recipient or '-')} &nbsp;&nbsp; "
                        f"Date: {escape(order.date or '-')} &nbsp;&nbsp; Order: {escape(order.id)}",
@@ -306,7 +311,8 @@ def orders_pdf(orders, cfg) -> bytes:
         if i:
             story.append(Spacer(1, 14))
         story.append(Paragraph(
-            f"<b>{order.id}</b> — {escape(order.description or 'Order')}",
+            f"<b>{order.id}</b> — {escape(order.description or 'Order')}"
+            f"{' [CANCELLED]' if order.cancelled else ''}",
             ParagraphStyle("title", fontName="Helvetica-Bold", fontSize=14, leading=17)))
         story.append(Paragraph(
             f"To: {escape(order.recipient or '-')} &nbsp;&nbsp; Date: {escape(order.date or '-')}",

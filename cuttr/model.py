@@ -57,6 +57,7 @@ class Order:
     date: str = ""
     lines: list[OrderLine] = field(default_factory=list)
     notes: str = ""
+    cancelled: bool = False
 
 
 @dataclass

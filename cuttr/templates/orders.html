@@ -12,6 +12,9 @@
   <button type="submit" formaction="/orders/pdf">PDF selected</button>
   {% if is_admin() %}
   <button type="submit" formaction="/orders/edit">Edit selected</button>
+  <button type="submit" formaction="/orders/cancel"
+    data-confirm="Cancel selected orders? Their stock returns to inventory.">Cancel selected</button>
+  <button type="submit" formaction="/orders/restore">Restore selected</button>
   <button type="submit" class="danger" formaction="/orders/delete"
     data-confirm="Delete selected orders? They move to .trash.">Delete selected</button>
   {% endif %}
@@ -20,9 +23,10 @@
   <thead><tr><th class="pick"></th><th>Order</th><th>Description</th><th>To</th><th>Date</th><th>Lines</th><th>Items</th><th>Total</th></tr></thead>
   <tbody>
   {% for o in orders %}
-  <tr>
+  <tr class="{{ 'cancelled' if o.cancelled else '' }}">
     <td class="pick"><input type="checkbox" name="order" value="{{ o.id }}"></td>
-    <td><a href="/orders/{{ o.id|q }}">{{ o.id }}</a></td>
+    <td><a href="/orders/{{ o.id|q }}">{{ o.id }}</a>
+      {% if o.cancelled %}<span class="badge cancel">Cancelled</span>{% endif %}</td>
     <td>{{ o.description }}</td><td>{{ o.recipient }}</td><td>{{ o.date }}</td>
     <td>{{ o.lines|length }}</td><td>{{ o.lines|map(attribute='count')|sum }}</td>
     <td>{{ totals[o.id] }}</td>

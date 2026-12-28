@@ -72,9 +72,12 @@ correction, not a take.
 Admins can download the whole inventory as a standalone HTML or PDF export
 (`/inventory/export/html`, `/inventory/export/pdf`) to share outside the VPN.
 
-`/orders` has checkboxes for bulk PDF (public) and, for admins, bulk edit and
-delete (deleted order files move to `.trash/`). Bulk edit changes descriptions,
-recipients, dates and order lines.
+`/orders` has checkboxes for bulk PDF (public) and, for admins, bulk cancel,
+restore, edit and delete (deleted order files move to `.trash/`). Cancelling an
+order sets `cancelled: true` in its Markdown file instead of deleting it: its
+stock returns to inventory, the order stays in history with a Cancelled badge,
+and its receipt is marked CANCELLED. It can be restored individually or in bulk.
+Bulk edit changes descriptions, recipients, dates and order lines.
 
 ## Inventory
 

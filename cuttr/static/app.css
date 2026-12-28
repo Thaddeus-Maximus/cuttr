@@ -198,6 +198,8 @@ td.num, th.num { text-align: right; }
 .idlink { font-weight: 650; }
 .badge.warn { background: var(--warn); color: #fff; border-radius: 1em; padding: .05em .5em; font-size: .8rem; }
 .badge.status { background: #e6e9e2; color: #334; border-radius: 1em; padding: .05em .5em; font-size: .8rem; }
+.badge.cancel { background: #8a1c1c; color: #fff; border-radius: 1em; padding: .05em .5em; font-size: .8rem; }
+tr.cancelled td { color: #888; }
 
 /* the new sheet form */
 .create-form { max-width: 720px; display: grid; gap: 1rem; }

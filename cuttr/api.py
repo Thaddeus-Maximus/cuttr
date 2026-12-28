@@ -147,6 +147,8 @@ class Cuttr:
     def taken(self) -> dict[str, int]:
         out: dict[str, int] = {}
         for order in ord_mod.orders(self.root, self.cfg):
+            if order.cancelled:
+                continue
             for line in order.lines:
                 out[line.id] = out.get(line.id, 0) + line.count
         return out
@@ -200,6 +202,21 @@ class Cuttr:
         for oid in ids:
             if any(o.id == oid for o in self.orders()):
                 self.delete_order(oid)
+                done += 1
+        return done
+
+    def set_order_cancelled(self, oid: str, cancelled: bool = True) -> None:
+        try:
+            ord_mod.set_cancelled(self.root, self.cfg, oid, cancelled)
+        except KeyError as exc:
+            raise WriteError(f"no order {oid!r}") from exc
+
+    def bulk_cancel_orders(self, ids: list[str], cancelled: bool = True) -> int:
+        valid = {o.id for o in self.orders()}
+        done = 0
+        for oid in ids:
+            if oid in valid:
+                self.set_order_cancelled(oid, cancelled)
                 done += 1
         return done
 

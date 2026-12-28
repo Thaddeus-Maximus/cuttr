@@ -138,6 +138,8 @@ class App:
         ("GET", r"/orders", "orders"),
         ("POST", r"/orders/pdf", "orders_pdf"),
         ("POST", r"/orders/delete", "orders_delete"),
+        ("POST", r"/orders/cancel", "orders_cancel"),
+        ("POST", r"/orders/restore", "orders_restore"),
         ("POST", r"/orders/edit", "orders_edit"),
         ("POST", r"/orders/save-all", "orders_save_all"),
         ("GET", r"/inventory/export/(?P<fmt>html|pdf)", "inventory_export"),
@@ -177,7 +179,7 @@ class App:
         "delete", "rename", "status", "inventory", "inventory_add",
         "inventory_save", "inventory_delete", "patch", "patch_file",
         "inventory_from_cut", "inventory_save_all", "inventory_export",
-        "orders_delete", "orders_edit", "orders_save_all",
+        "orders_delete", "orders_cancel", "orders_restore", "orders_edit", "orders_save_all",
     }
 
     def is_admin(self) -> bool:
@@ -375,6 +377,18 @@ class App:
     def r_orders_delete(self, form, **_):
         self.farm.bulk_delete_orders(form.getlist("order"))
         raise Redirect("/orders")
+
+    def _order_action_redirect(self, form) -> str:
+        target = form.get("next", "")
+        return target if target.startswith("/orders/") or target == "/orders" else "/orders"
+
+    def r_orders_cancel(self, form, **_):
+        self.farm.bulk_cancel_orders(form.getlist("order"), True)
+        raise Redirect(self._order_action_redirect(form))
+
+    def r_orders_restore(self, form, **_):
+        self.farm.bulk_cancel_orders(form.getlist("order"), False)
+        raise Redirect(self._order_action_redirect(form))
 
     def r_orders_edit(self, form, **_):
         orders = [o for o in self.farm.orders() if o.id in form.getlist("order")]

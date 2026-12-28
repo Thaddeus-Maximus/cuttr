@@ -60,6 +60,12 @@ def order_dir(root: Path, cfg) -> Path:
     return root / cfg.orders_dir
 
 
+def _flag(v) -> bool:
+    if isinstance(v, bool):
+        return v
+    return str(v or "").strip().lower() in ("true", "yes", "1", "on")
+
+
 def orders(root: Path, cfg) -> list[Order]:
     d = order_dir(root, cfg)
     if not d.is_dir():
@@ -78,8 +84,21 @@ def orders(root: Path, cfg) -> list[Order]:
         out.append(Order(
             id=str(fields.get("id") or p.stem), description=str(fields.get("description") or ""),
             recipient=str(fields.get("recipient") or ""), date=str(fields.get("date") or ""),
-            lines=lines, notes=body.strip()))
+            lines=lines, notes=body.strip(), cancelled=_flag(fields.get("cancelled"))))
     return out
+
+
+def set_cancelled(root: Path, cfg, oid: str, cancelled: bool = True) -> None:
+    """Mark an order cancelled (or restore it) without deleting its file."""
+    path = order_dir(root, cfg) / f"{oid}.md"
+    if not path.is_file():
+        raise KeyError(oid)
+    data, body = frontmatter.read(path)
+    if cancelled:
+        data["cancelled"] = True
+    else:
+        data.pop("cancelled", None)
+    frontmatter.write(path, data, body)
 
 
 def next_id(root: Path, cfg) -> str:
