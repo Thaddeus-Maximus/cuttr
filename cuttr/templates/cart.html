@@ -29,7 +29,7 @@
 <form method="post" action="/checkout" class="panel" id="checkout">
   <h2>Check out <span class="muted">· {{ cart_total }}</span></h2>
   <div class="row">
-    <label>Description <input name="description" placeholder="e.g. butcher order" required></label>
+    <label>Description <input name="description" placeholder="e.g. butcher order"></label>
     <label>To <input name="recipient" placeholder="who it's for" required></label>
     <label>Date <input type="date" name="date" value="{{ now().date().isoformat() }}"></label>
   </div>

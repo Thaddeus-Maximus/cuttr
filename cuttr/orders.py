@@ -84,7 +84,9 @@ def orders(root: Path, cfg) -> list[Order]:
         out.append(Order(
             id=str(fields.get("id") or p.stem), description=str(fields.get("description") or ""),
             recipient=str(fields.get("recipient") or ""), date=str(fields.get("date") or ""),
-            lines=lines, notes=body.strip(), cancelled=_flag(fields.get("cancelled"))))
+            lines=lines, notes=body.strip(), cancelled=_flag(fields.get("cancelled")),
+            discount=str(fields.get("discount") or ""),
+            total_override=number(fields.get("total_override"))))
     return out
 
 
@@ -98,6 +100,23 @@ def set_cancelled(root: Path, cfg, oid: str, cancelled: bool = True) -> None:
         data["cancelled"] = True
     else:
         data.pop("cancelled", None)
+    frontmatter.write(path, data, body)
+
+
+def set_price(root: Path, cfg, oid: str, discount, total_override) -> None:
+    path = order_dir(root, cfg) / f"{oid}.md"
+    if not path.is_file():
+        raise KeyError(oid)
+    data, body = frontmatter.read(path)
+    d = str(discount or "").strip()
+    if d:
+        data["discount"] = d
+    else:
+        data.pop("discount", None)
+    if total_override is None:
+        data.pop("total_override", None)
+    else:
+        data["total_override"] = total_override
     frontmatter.write(path, data, body)
 
 

@@ -220,6 +220,19 @@ class Cuttr:
                 done += 1
         return done
 
+    def update_order_price(self, oid: str, discount, total_override) -> None:
+        from .model import parse_discount, parse_money
+        try:
+            parse_discount(discount)      # validate before writing
+            override = parse_money(total_override)
+            ord_mod.set_price(self.root, self.cfg, oid,
+                              str(discount or "").strip(),
+                              float(override) if override is not None else None)
+        except ValueError as exc:
+            raise WriteError(str(exc)) from exc
+        except KeyError as exc:
+            raise WriteError(f"no order {oid!r}") from exc
+
     def update_order(self, oid: str, values: dict) -> None:
         from . import frontmatter
         path = self.root / self.cfg.orders_dir / f"{oid}.md"

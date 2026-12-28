@@ -21,7 +21,7 @@ from jinja2 import Environment, PackageLoader, select_autoescape
 
 from . import branding as branding_mod, pdf as pdf_mod, render
 from .api import Cuttr
-from .model import number
+from .model import number, order_totals
 from .paths import atomic_write, under
 from . import pricing as pricing_mod
 from .pricing import PricingError
@@ -138,6 +138,7 @@ class App:
         ("GET", r"/orders", "orders"),
         ("POST", r"/orders/pdf", "orders_pdf"),
         ("POST", r"/orders/delete", "orders_delete"),
+        ("POST", r"/orders/price", "orders_price"),
         ("POST", r"/orders/cancel", "orders_cancel"),
         ("POST", r"/orders/restore", "orders_restore"),
         ("POST", r"/orders/edit", "orders_edit"),
@@ -179,7 +180,8 @@ class App:
         "delete", "rename", "status", "inventory", "inventory_add",
         "inventory_save", "inventory_delete", "patch", "patch_file",
         "inventory_from_cut", "inventory_save_all", "inventory_export",
-        "orders_delete", "orders_cancel", "orders_restore", "orders_edit", "orders_save_all",
+        "orders_delete", "orders_cancel", "orders_restore", "orders_price",
+        "orders_edit", "orders_save_all",
     }
 
     def is_admin(self) -> bool:
@@ -333,14 +335,17 @@ class App:
 
     def r_orders(self, **_):
         orders = self.farm.orders()
-        totals = {o.id: f"${sum(l.line_total or 0 for l in o.lines):,.2f}" for o in orders}
+        totals = {o.id: f"${order_totals(o)[2]:,.2f}" for o in orders}
         return self.page("orders.html", orders=orders, totals=totals)
 
     def r_order(self, oid, **_):
         order = next((o for o in self.farm.orders() if o.id == oid), None)
         if order is None:
             raise NotFound()
-        return self.page("order.html", order=order)
+        sub, disc, total = order_totals(order)
+        return self.page("order.html", order=order,
+                         subtotal=f"${sub:,.2f}", discount=f"${disc:,.2f}",
+                         total=f"${total:,.2f}", has_discount=disc > 0)
 
     def r_login(self, query, **_):
         return self.page("login.html", next=query.get("next", ""), error="")
@@ -388,6 +393,11 @@ class App:
 
     def r_orders_restore(self, form, **_):
         self.farm.bulk_cancel_orders(form.getlist("order"), False)
+        raise Redirect(self._order_action_redirect(form))
+
+    def r_orders_price(self, form, **_):
+        self.farm.update_order_price(form.get("order", ""), form.get("discount", ""),
+                                     form.get("total_override", ""))
         raise Redirect(self._order_action_redirect(form))
 
     def r_orders_edit(self, form, **_):
@@ -491,8 +501,10 @@ class App:
 
     def r_order_receipt(self, oid, **_):
         order = self._find_order(oid)
-        total = sum(l.line_total or 0 for l in order.lines)
-        return self.page("receipt.html", order=order, total=f"${total:,.2f}",
+        sub, disc, total = order_totals(order)
+        return self.page("receipt.html", order=order,
+                         subtotal=f"${sub:,.2f}", discount=f"${disc:,.2f}",
+                         total=f"${total:,.2f}", has_discount=disc > 0,
                          logo_uri=self.logo_uri(), font_uri=self.font_uri())
 
     def r_order_receipt_pdf(self, oid, **_):

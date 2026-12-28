@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 
 from .parse import Warning
@@ -20,6 +21,54 @@ def number(v) -> float | None:
 
 def text(v) -> str:
     return "" if v is None else str(v)
+
+
+def parse_discount(raw) -> Decimal:
+    """'10%' → 10 percent; '5.00' or '$5' → $5 off. Blank → 0."""
+    s = str(raw or "").strip()
+    if not s:
+        return Decimal("0")
+    pct = s.endswith("%")
+    body = s[:-1] if pct else s
+    body = body.strip().lstrip("$").replace(",", "").strip()
+    try:
+        d = Decimal(body)
+    except InvalidOperation as exc:
+        raise ValueError(f"bad discount {raw!r}: use 10% or 5.00") from exc
+    if not d.is_finite() or d < 0:
+        raise ValueError(f"bad discount {raw!r}: must be non-negative")
+    return d
+
+
+def parse_money(raw) -> Decimal | None:
+    s = str(raw or "").strip()
+    if not s:
+        return None
+    body = s.lstrip("$").replace(",", "").strip()
+    try:
+        d = Decimal(body)
+    except InvalidOperation as exc:
+        raise ValueError(f"bad amount {raw!r}") from exc
+    if not d.is_finite() or d < 0:
+        raise ValueError(f"bad amount {raw!r}: must be non-negative")
+    return d
+
+
+def order_totals(order: "Order") -> tuple[Decimal, Decimal, Decimal]:
+    """→ (subtotal, discount amount, final total), rounded to cents."""
+    cent = Decimal("0.01")
+    subtotal = sum((Decimal(str(l.line_total or 0)) for l in order.lines), Decimal("0"))
+    subtotal = subtotal.quantize(cent, rounding=ROUND_HALF_UP)
+    raw = str(order.discount or "").strip()
+    disc = Decimal("0")
+    if raw:
+        spec = parse_discount(raw)
+        disc = (subtotal * spec / Decimal("100") if raw.endswith("%") else spec)
+        disc = disc.quantize(cent, rounding=ROUND_HALF_UP)
+    total = (Decimal(str(order.total_override)).quantize(cent, rounding=ROUND_HALF_UP)
+             if order.total_override is not None
+             else max(Decimal("0.00"), subtotal - disc))
+    return subtotal, disc, total
 
 
 @dataclass
@@ -58,6 +107,8 @@ class Order:
     lines: list[OrderLine] = field(default_factory=list)
     notes: str = ""
     cancelled: bool = False
+    discount: str = ""              # e.g. "10%" or "5.00" off
+    total_override: float | None = None
 
 
 @dataclass

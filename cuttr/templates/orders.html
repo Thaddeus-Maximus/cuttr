@@ -29,7 +29,7 @@
       {% if o.cancelled %}<span class="badge cancel">Cancelled</span>{% endif %}</td>
     <td>{{ o.description }}</td><td>{{ o.recipient }}</td><td>{{ o.date }}</td>
     <td>{{ o.lines|length }}</td><td>{{ o.lines|map(attribute='count')|sum }}</td>
-    <td>{{ totals[o.id] }}</td>
+    <td>{{ totals[o.id] }}{% if o.discount %} <span class="muted small">({{ o.discount }} off)</span>{% elif o.total_override is not none %} <span class="muted small">(override)</span>{% endif %}</td>
   </tr>
   {% endfor %}
   </tbody>

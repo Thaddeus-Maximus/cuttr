@@ -64,8 +64,11 @@ receipts**, in both the standalone HTML and the generated PDF.
 each line. Inventory is the permanent record of what was ever had; it is never
 reduced by a take. `/cart` holds the pending takes (`cart.yaml`); Checkout
 records them in `orders/<order-id>.md` with a description and who it's for, and
-clears the cart (`orders/order-00001.md`, etc.). Remaining = inventory count −
-quantities in orders.
+clears the cart (`orders/order-00001.md`, etc.). Description and recipient are
+optional. Remaining = inventory count − quantities in orders. Admins can apply
+an order-level discount (`10%` or `$5`) or override the final total on each order
+page; both are saved in the order frontmatter and reflected in totals and
+receipts.
 Editing/deleting inventory is done in the separate `?mode=edit` view and is a
 correction, not a take.
 

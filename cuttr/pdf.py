@@ -17,6 +17,7 @@ from svglib.svglib import svg2rlg
 from reportlab.lib.utils import ImageReader
 from reportlab.platypus import Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from .model import order_totals
 from .sheets import fmt_num
 
 _TOK = re.compile(r"[MLCZmlcz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
@@ -255,7 +256,15 @@ def order_receipt_pdf(order, cfg, branding=None, logo_path=None, font_path=None)
         ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
     ]))
     story.append(KeepTogether(t))
-    total = sum(l.line_total or 0 for l in order.lines)
+    sub, disc, total = order_totals(order)
+    if disc > 0:
+        story.append(Spacer(1, 4))
+        story.append(Paragraph(
+            f"Subtotal: ${sub:,.2f} &nbsp;&nbsp; Discount ({escape(order.discount)}): −${disc:,.2f}",
+            st("discount", 9.5, 13)))
+    if order.total_override is not None:
+        story.append(Spacer(1, 4))
+        story.append(Paragraph("Price overridden", st("override", 9.5, 13)))
     story.append(Spacer(1, 8))
     story.append(Paragraph(f"<b>Total: ${total:,.2f}</b>", st("total", 13, 17, True)))
     if branding and branding.payment:

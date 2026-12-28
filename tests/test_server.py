@@ -336,6 +336,49 @@ def test_cancel_and_restore_orders(app, root):
     assert app.farm.orders()[0].cancelled is False
 
 
+def test_order_discount_and_price_override(app, root):
+    eid = app.farm.add_inventory({"name": "Pork Sausage", "size": "1", "count": "5"})
+    app.farm.add_to_cart(eid, 2)
+    with pytest.raises(Redirect) as r:
+        app.dispatch("POST", "/checkout", {}, Form({
+            "description": [""], "recipient": ["Neighbour"], "date": [""]}))
+    oid = r.value.url.rsplit("/", 1)[-1]
+
+    def save(discount="", override=""):
+        with pytest.raises(Redirect):
+            app.dispatch("POST", "/orders/price", {}, Form({
+                "order": [oid], "next": [f"/orders/{oid}"],
+                "discount": [discount], "total_override": [override]}))
+
+    save("10%")
+    detail = app.dispatch("GET", f"/orders/{oid}", {}, Form({}))
+    assert "Discount (10%)" in detail and "$11.70" in detail
+    assert "10% off" in app.dispatch("GET", "/orders", {}, Form({}))
+    assert "$11.70" in app.dispatch("GET", f"/orders/{oid}/receipt", {}, Form({}))
+    ctype, data, _ = app.dispatch("GET", f"/orders/{oid}/receipt.pdf", {}, Form({}))
+    assert ctype == "application/pdf" and b"%PDF" in data
+
+    save("$2.50")
+    assert "$10.50" in app.dispatch("GET", f"/orders/{oid}", {}, Form({}))
+
+    save("", "40")
+    detail = app.dispatch("GET", f"/orders/{oid}", {}, Form({}))
+    assert "Price override" in detail and "$40.00" in detail
+    assert "$40.00" in app.dispatch("GET", f"/orders/{oid}/receipt", {}, Form({}))
+
+    with pytest.raises(WriteError):
+        save("bogus")
+    app._local.admin = False
+    with pytest.raises(Redirect) as r:
+        app.dispatch("POST", "/orders/price", {}, Form({
+            "order": [oid], "discount": ["10%"]}))
+    assert r.value.url.startswith("/login")
+    app._local.admin = True
+
+    save()
+    assert "<dt>Discount" not in app.dispatch("GET", f"/orders/{oid}", {}, Form({}))
+
+
 def test_order_bulk_actions(app, root):
     eid = app.farm.add_inventory({"name": "Pork Sausage", "size": "1", "count": "5"})
     app.farm.add_to_cart(eid, 2)

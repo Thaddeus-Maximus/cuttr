@@ -22,7 +22,24 @@
   <dt>Description</dt><dd>{{ order.description }}</dd>
   <dt>To</dt><dd>{{ order.recipient }}</dd>
   <dt>Date</dt><dd>{{ order.date }}</dd>
+  <dt>Subtotal</dt><dd>{{ subtotal }}</dd>
+  {% if has_discount %}<dt>Discount{% if order.discount %} ({{ order.discount }}){% endif %}</dt><dd>−{{ discount }}</dd>{% endif %}
+  {% if order.total_override is not none %}<dt>Price override</dt><dd>Set total</dd>{% endif %}
+  <dt>Total</dt><dd><b>{{ total }}</b></dd>
 </dl>
+{% if is_admin() %}
+<form method="post" action="/orders/price" class="panel edit-card no-print" style="max-width:640px">
+  <h3>Discount / price override</h3>
+  <input type="hidden" name="order" value="{{ order.id }}">
+  <input type="hidden" name="next" value="/orders/{{ order.id|q }}">
+  <div class="row">
+    <label>Discount ($ or %) <input name="discount" value="{{ order.discount }}" placeholder="e.g. 10% or 5.00"></label>
+    <label>Override total ($) <input name="total_override" value="{{ order.total_override if order.total_override is not none else '' }}" placeholder="leave blank to use discount"></label>
+  </div>
+  <p class="muted small">A discount (dollars off, or <code>%</code> off the line total) applies first; an override total replaces the result. Leave both blank to clear.</p>
+  <div class="row" style="margin-top:.6rem"><button class="primary">Save price</button></div>
+</form>
+{% endif %}
 <table class="invlist browse">
   <thead><tr><th>Item</th><th>Size</th><th>Taken</th><th>Unit price</th><th>Total</th><th>Source</th></tr></thead>
   <tbody>
